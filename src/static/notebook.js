@@ -153,6 +153,7 @@
   function show(html) {
     body.innerHTML = html;
     if (window.htmx) window.htmx.process(body);
+    document.dispatchEvent(new CustomEvent("notebook:loaded"));
     if (!dialog.open) dialog.showModal();
     var title = document.getElementById("notebook-title");
     if (title) title.focus();
@@ -409,4 +410,61 @@
   document.addEventListener("DOMContentLoaded", arm);
   document.body.addEventListener("htmx:afterSettle", arm);
   document.body.addEventListener("htmx:oobAfterSwap", arm);
+})();
+
+// Today's entry and Earlier as two full screens (_notebook_swipe.html). Once this runs the box
+// is marked data-ready and CSS lays the screens side by side with one in view; until then (no
+// JavaScript) they are stacked. An arrow on the screen's edge moves to the other one on hover,
+// tap or Enter; on a touch screen a sideways swipe does too. The screen out of view is made
+// inert so Tab and screen readers skip it.
+(function () {
+  function show(box, name) {
+    box.setAttribute("data-pane", name);
+    box.querySelectorAll("[data-swipe-pane]").forEach(function (pane) {
+      var off = pane.getAttribute("data-swipe-pane") !== name;
+      pane.inert = off;
+      pane.setAttribute("aria-hidden", off ? "true" : "false");
+    });
+    var dialog = box.closest("dialog");
+    if (dialog) dialog.scrollTop = 0;
+    else window.scrollTo(0, 0);
+  }
+
+  function ready() {
+    document.querySelectorAll("[data-swipe]:not([data-ready])").forEach(function (box) {
+      box.setAttribute("data-ready", "");
+      show(box, box.getAttribute("data-pane") || "today");
+    });
+  }
+
+  function go(event) {
+    var handle = event.target.closest && event.target.closest("[data-swipe-go]");
+    var box = handle && handle.closest("[data-swipe]");
+    if (box && box.getAttribute("data-pane") !== handle.getAttribute("data-swipe-go")) {
+      show(box, handle.getAttribute("data-swipe-go"));
+    }
+  }
+  document.addEventListener("click", go);
+  document.addEventListener("mouseover", go);
+
+  var start = null;
+  document.addEventListener("touchstart", function (event) {
+    var box = event.target.closest && event.target.closest("[data-swipe]");
+    var t = event.touches[0];
+    start = box && event.touches.length === 1 && !event.target.closest("input, textarea, select")
+      ? {box: box, x: t.clientX, y: t.clientY} : null;
+  }, {passive: true});
+  document.addEventListener("touchend", function (event) {
+    if (!start) return;
+    var t = event.changedTouches[0];
+    var dx = t.clientX - start.x;
+    var dy = t.clientY - start.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) show(start.box, dx < 0 ? "earlier" : "today");
+    start = null;
+  }, {passive: true});
+
+  document.addEventListener("DOMContentLoaded", ready);
+  document.addEventListener("notebook:loaded", ready);
+  document.body.addEventListener("htmx:afterSettle", ready);
+  ready();
 })();
