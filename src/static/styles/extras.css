@@ -304,3 +304,33 @@ input[type="radio"] { accent-color: var(--color-ink); }
 .tl-preview { display: flex; align-items: center; gap: var(--space-2); }
 .tl-preview__bar { position: static; display: inline-block; width: calc(var(--space-10) * 4.5); height: var(--space-3); }
 .tl-preview__who { position: static; transform: none; }
+
+/* ---------- Closed-by-default panels on the task page (details/summary) ---------- */
+.fold > summary { list-style: none; cursor: pointer; align-items: center; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "\203A"; flex: none; margin-left: var(--space-1); font-size: var(--text-lg); line-height: 1; color: var(--color-muted); transform: rotate(90deg); transition: transform 0.15s ease; }
+.fold[open] > summary::after { transform: rotate(-90deg); }
+.fold__head > :first-child { flex: 1; }
+.fold[open] > summary { margin-bottom: var(--space-2); }
+@media (prefers-reduced-motion: reduce) { .fold > summary::after { transition: none; } }
+
+/* ---------- Notebook: Today's entry and Earlier, two full screens that slide ---------- */
+.swipe__edge, .swipe:not([data-ready]) .swipe__edge { display: none; }
+.swipe[data-ready] { overflow-x: clip; }
+.swipe[data-ready] .swipe__edge { display: block; position: sticky; top: 45vh; height: 0; z-index: 2; }
+.swipe__track { display: flex; flex-direction: column; gap: var(--space-5); }
+.swipe[data-ready] .swipe__track { flex-direction: row; align-items: flex-start; gap: 0; transition: transform 0.3s ease; }
+.swipe[data-ready][data-pane="earlier"] .swipe__track { transform: translateX(-100%); }
+.swipe[data-ready] .swipe__pane { flex: 0 0 100%; min-width: 0; max-height: 1000vh; }
+/* The screen out of view stops taking up height, once the slide has finished. */
+.swipe[data-ready][data-pane="today"] .swipe__pane--earlier, .swipe[data-ready][data-pane="earlier"] .swipe__pane--today { max-height: 0; overflow: hidden; transition: max-height 0s linear 0.3s; }
+.swipe__title { margin-bottom: var(--space-3); }
+.swipe__handle { position: absolute; top: calc(var(--space-10) * -1); width: var(--space-8); height: calc(var(--space-10) * 2); display: flex; align-items: center; padding: 0; cursor: pointer; background: transparent; border: 0; color: var(--orange); font-weight: var(--weight-semibold); }
+.swipe__handle > span[aria-hidden] { display: block; font-size: calc(var(--text-lg) * 2); line-height: 1; transition: transform 0.15s ease; }
+.swipe__handle:hover > span[aria-hidden], .swipe__handle:focus-visible > span[aria-hidden] { transform: scale(1.7); }
+.swipe__edge--next .swipe__handle { right: 0; justify-content: flex-end; }
+.swipe__edge--next .swipe__handle > span[aria-hidden] { transform-origin: right center; }
+.swipe__edge--back .swipe__handle { left: 0; justify-content: flex-start; }
+.swipe__edge--back .swipe__handle > span[aria-hidden] { transform-origin: left center; }
+@media (prefers-reduced-motion: reduce) { .swipe[data-ready] .swipe__track, .swipe__handle > span[aria-hidden] { transition: none; } }
+.swipe .panel__head { margin-bottom: var(--space-3); }

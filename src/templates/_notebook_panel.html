@@ -1,16 +1,26 @@
 {#- The Notebook's three tabs, as loaded into the side panel by notebook.js (htmx swaps the
     contents of #notebook-body). Expects: tab, tabs, plus what the tab's partial needs. -#}
+{% from "_notebook_swipe.html" import swipe with context %}
 {% set task_q = ("&task=" ~ task.code) if task and tab == "today" else "" %}
 <nav class="sidepanel__tabs" aria-label="Notebook sections">
   {% for slug, label in tabs %}
   <a href="/notebook?tab={{ slug }}{{ task_q }}" hx-get="/notebook/panel?tab={{ slug }}{{ task_q }}" hx-target="#notebook-body" hx-swap="innerHTML"{% if tab == slug %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
+{% if tab == "today" %}
+{#- Today's entry, with Earlier one swipe to the right (the tab stays Today's entry). -#}
+{% call swipe() %}
 <div class="sidepanel__body">
   {% include "_notebook_messages.html" %}
-  {% if tab == "today" %}{% include "_notebook_today.html" %}
-  {% elif tab == "earlier" %}{% include "_notebook_earlier.html" %}
+  {% include "_notebook_today.html" %}
+</div>
+{% endcall %}
+{% else %}
+<div class="sidepanel__body">
+  {% include "_notebook_messages.html" %}
+  {% if tab == "earlier" %}{% include "_notebook_earlier.html" %}
   {% else %}{% include "_notebook_private.html" %}{% endif %}
 </div>
+{% endif %}
 {#- The "your team lead has been notified" pop-up goes to the page, not into the side panel. -#}
 {% if notify %}<div id="notify-slot" hx-swap-oob="true">{% include "_notify_modal.html" %}</div>{% endif %}

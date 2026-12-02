@@ -994,7 +994,8 @@ def panel_context(
     shows one; the page shows Today's entry and one of the others). A failure loading one
     section costs only that section."""
     tab = tab if tab in TABS else "today"
-    show = show or (tab,)
+    # Today's entry also loads Earlier: the slide-out sheet beside it shows those entries.
+    show = show or ((tab, "earlier") if tab == "today" else (tab,))
     context: dict[str, Any] = {
         "user": user,
         "tab": tab,

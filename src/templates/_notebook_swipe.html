@@ -1,0 +1,29 @@
+{#- Today's entry and Earlier as two full screens side by side, one in view at a time. The
+    arrow on each screen's edge (hover, tap or keyboard) and a swipe on a touch screen slide to
+    the other; notebook.js does the moving. Without JavaScript the two are simply stacked.
+    Use: {% call swipe() %}…Today's entry…{% endcall %}. Imported `with context` for the Earlier
+    partial's variables. -#}
+{% macro swipe() %}
+<div class="swipe" data-swipe data-pane="today">
+  <div class="swipe__track">
+    <div class="swipe__pane swipe__pane--today" data-swipe-pane="today">
+      <div class="swipe__edge swipe__edge--next"><button class="swipe__handle" type="button" data-swipe-go="earlier" title="Earlier entries"><span aria-hidden="true">›</span><span class="visually-hidden">Earlier entries</span></button></div>
+      {{ caller() }}
+    </div>
+    <div class="swipe__pane swipe__pane--earlier" data-swipe-pane="earlier">
+      <div class="swipe__edge swipe__edge--back"><button class="swipe__handle" type="button" data-swipe-go="today" title="Today’s entry"><span aria-hidden="true">‹</span><span class="visually-hidden">Back to today’s entry</span></button></div>
+      {% if panel %}
+      <div class="sidepanel__body">
+        <h2 class="panel__title swipe__title" id="nb-earlier-heading">Earlier</h2>
+        {% include "_notebook_earlier.html" %}
+      </div>
+      {% else %}
+      <section class="panel" aria-labelledby="nb-earlier-heading">
+        <div class="panel__head"><h2 class="panel__title" id="nb-earlier-heading">Earlier</h2><a href="/notebook?tab=private">Private notes</a></div>
+        {% include "_notebook_earlier.html" %}
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endmacro %}
