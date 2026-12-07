@@ -417,5 +417,12 @@
   // again once the page has loaded as well.
   focusCoachFromHash();
   window.addEventListener("load", focusCoachFromHash);
+  // A task page opens ready to type to the coach, without scrolling away from the title.
+  // Not on touch screens, where focusing a field can bring up the keyboard.
+  window.addEventListener("load", function () {
+    var field = byId("coach-message");
+    if (!field || window.location.hash || document.activeElement !== document.body) return;
+    if (window.matchMedia("(pointer: fine)").matches) field.focus({ preventScroll: true });
+  });
   window.addEventListener("hashchange", focusCoachFromHash);
 })();

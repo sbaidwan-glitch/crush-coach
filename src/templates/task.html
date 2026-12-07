@@ -51,9 +51,15 @@
     </div>
   </section>
 
+  {# Closed on load, each on its own: native <details>, so no JavaScript, and opening one
+     leaves the others as they are. #}
   <div class="stack">
-    <section class="panel" aria-labelledby="progress-heading">
-      <div class="panel__head"><h2 class="panel__title" id="progress-heading">Progress</h2>{{ status_label(task.status, status_labels[task.status]) }}</div>
+    <section class="panel fold" aria-labelledby="progress-heading">
+     <details>
+      <summary><h2 class="panel__title" id="progress-heading">Progress</h2></summary>
+      <div class="fold__body">
+      <div class="field-label">Status</div>
+      <div>{{ status_label(task.status, status_labels[task.status]) }}</div>
       <div class="field-label">Stage</div>
       {% if stages %}
       <ol class="stages">{% for s in stages %}<li{% if s.state == "past" %} class="is-past"{% elif s.state == "current" %} class="is-current" aria-current="step"{% endif %}>{{ s.label }}</li>{% endfor %}</ol>
@@ -81,11 +87,16 @@
       {% elif task.status in ("in_progress", "needs_review") and not actions %}
       <p class="meta">Only {{ task.owner or "its owner" }} or a lead can move this task.</p>
       {% endif %}
+      </div>
+     </details>
     </section>
 
     {% if is_lead %}
-    <section class="panel" aria-labelledby="lead-heading">
-      <div class="panel__head"><h2 class="panel__title" id="lead-heading">Type and steps</h2><span class="meta">Leads</span></div>
+    <section class="panel fold" aria-labelledby="lead-heading">
+     {# Open when the step editor comes back unsaved (without htmx the whole page reloads). #}
+     <details{% if steps_draft is not none or steps_error %} open{% endif %}>
+      <summary><h2 class="panel__title" id="lead-heading">Type and steps</h2></summary>
+      <div class="fold__body">
       <form method="post" action="/tasks/{{ task.code }}/type" class="filter">
         <div>
           <label class="field-label" for="task-type">Type</label>
@@ -98,11 +109,16 @@
       </form>
       <p class="meta">{% if custom_steps %}This task has its own steps, so changing the type keeps them.{% else %}Changing the type switches to that type’s steps and keeps the task on a step of the same name, or starts it over.{% endif %}</p>
       {% include "_steps_editor.html" %}
+      </div>
+     </details>
     </section>
     {% endif %}
 
-    <section class="panel panel--strong" aria-labelledby="about-heading">
-      <div class="panel__head"><h2 class="panel__title" id="about-heading">About this task</h2><span class="meta">{{ task.subsystem }} · {{ task.task_type }}</span></div>
+    <section class="panel fold" aria-labelledby="about-heading">
+     <details{% if decisions_error %} open{% endif %}>
+      <summary><h2 class="panel__title" id="about-heading">About this task</h2></summary>
+      <div class="fold__body">
+      <p class="meta">{{ task.subsystem }} · {{ task.task_type }}</p>
       {% if task.description %}<p class="prose">{{ task.description }}</p>{% else %}<p class="meta">The tracker has no description for this task.</p>{% endif %}
       {% for label, value in details if label != "Description" %}
       <div class="field-label">{{ label }}</div>
@@ -113,14 +129,20 @@
       {% elif task_decisions %}
       {% for d in task_decisions %}<div class="field field--row"><span><a href="/decisions/{{ d.id }}">{{ d.topic }}</a>: {{ d.decision }}</span>{{ status_label(d.status, decision_status_labels.get(d.status, d.status)) }}</div>{% endfor %}
       {% else %}{{ empty_state("Nothing has been recorded from this task yet.") }}{% endif %}
+      </div>
+     </details>
     </section>
 
-    <section class="panel" aria-labelledby="history-heading">
-      <div class="panel__head"><h2 class="panel__title" id="history-heading">History</h2></div>
+    <section class="panel fold" aria-labelledby="history-heading">
+     <details{% if history_error %} open{% endif %}>
+      <summary><h2 class="panel__title" id="history-heading">History</h2></summary>
+      <div class="fold__body">
       {% if history_error %}{{ error_state(history_error, "/tasks/" ~ task.code, "Try again") }}
       {% elif history %}
       <ul class="history">{% for h in history %}<li><time>{{ h.date }}</time><span>{{ h.text }}{% if h.detail %}<span class="task-row__meta">{{ h.detail }}</span>{% endif %}{% if h.note %}<span class="task-row__meta">“{{ h.note }}”</span>{% endif %}</span></li>{% endfor %}</ul>
       {% else %}{{ empty_state("No changes yet. Starting, moving on and notifying a lead show up here.") }}{% endif %}
+      </div>
+     </details>
     </section>
   </div>
 </div>
