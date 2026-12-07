@@ -18,7 +18,7 @@ Reference: `docs/concepts/polar.html` / `polar.css` and the four `polar-*.png` s
 `.panel--navy` re-points `--color-sheet`, `--color-ink`, `--color-muted`, `--color-rule`, `--color-field`, `--color-accent`, status colours and `--color-on-ink` to the panel set. Anything inside it that uses the `--color-*` names is therefore correct on navy with no extra rules. Buttons inside get the `--panel-btn` fill; `.btn--primary` stays orange.
 
 ## 4. Motion
-All CSS, all decorative: sonar sweep (sidebar), drifting waves (Active task panel, `img/waves.svg`), Crush's bob, the gauge's tick ring, the entrance fade-up (`.rise`), and the one-time fills of the gauge arc and the subsystem bars.
+All CSS, all decorative: sonar sweep (sidebar), Crush's bob, the gauge's tick ring, the entrance fade-up (`.rise`), and the one-time fills of the gauge arc and the subsystem bars.
 - The gauge arc is a circle of circumference 439.8 (r = 70). Its unfilled length is `--off`, computed in `home.html` from the real percentage; the animation only runs *from* 439.8. Bars are `width: done/total` and animate `scaleX` *from* 0. So with animation off they are at their final state.
 - `@media (prefers-reduced-motion: reduce)` and `@media print` both set `animation: none !important` on everything. Decorative elements are `aria-hidden`.
 - There is no Bubbles layer, button, CSS, JS or `cc-bubbles` key (removed in the Polar redesign), and no panel tints (`data-tone`) or panel top rules.

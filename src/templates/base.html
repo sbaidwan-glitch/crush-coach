@@ -36,6 +36,7 @@
         {%- if is_lead %}{% set links = links + [("/inbox", "Inbox", path.startswith("/inbox"), needs_you)] %}{% endif %}
         {%- set links = links + [
           ("/tasks", "Tasks", path.startswith("/tasks"), open_tasks),
+          ("/build", "Build", path.startswith("/build"), None),
           ("/timeline", "Timeline", path.startswith("/timeline"), None),
           ("/notebook", "Notebook", path.startswith("/notebook"), None),
           ("/record", "Team record", path.startswith("/record"), None)] %}

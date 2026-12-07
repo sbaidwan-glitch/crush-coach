@@ -13,6 +13,7 @@ from starlette.middleware.sessions import SessionMiddleware
 import admin
 import auth
 import board
+import build_progress
 import coach
 import db
 import dev_login
@@ -59,6 +60,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(auth.router)
 app.include_router(dev_login.router)
 app.include_router(home.router)
+app.include_router(build_progress.router)
 app.include_router(board.router)
 app.include_router(workflow.router)
 app.include_router(coach.router)

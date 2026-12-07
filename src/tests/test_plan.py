@@ -401,18 +401,6 @@ def test_the_plan_is_never_made_by_opening_a_page(monkeypatch, session, task, cl
     assert model.requests == []
 
 
-def test_home_shows_do_this_now_as_the_next_step_after_a_plan(monkeypatch, session, task, client):
-    script(monkeypatch, fake.reply("The latch holds.\n\nNext step: ask a lead."), fake.reply(PLAN))
-    monkeypatch.setattr(auth, "session_user", lambda request: SAM)  # Home reads the session itself
-    stream(client)
-    stream(client, "", plan="1")
-
-    home = client.get("/").text
-
-    assert "Open the latch notes and write down which faces the latch touches." in home
-    assert "ask a lead" not in home  # only the newest answer counts
-
-
 def test_the_plan_is_in_the_message_history_the_next_question_sees(monkeypatch, session, task, client):
     model = script(monkeypatch, fake.reply("The latch holds."), fake.reply(PLAN), fake.reply("Yes."))
     stream(client)

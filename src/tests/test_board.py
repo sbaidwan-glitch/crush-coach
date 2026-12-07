@@ -198,10 +198,10 @@ def test_own_tasks_are_marked_yours_on_all_tasks_and_others_are_not(session, cli
         assert "task-row--mine" not in by_code[code] and "Yours" not in by_code[code]
 
 
-def test_home_links_to_the_board_go_to_all_not_mine(session, client):
+def test_build_links_to_the_board_go_to_all_not_mine(session, client):
     seed_mixed(session)
 
-    html = client.get("/").text
+    html = client.get("/build").text
 
     assert 'href="/tasks?show=all">Open build map' in html
     assert 'href="/tasks?show=all#enclosure"' in html
