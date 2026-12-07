@@ -306,3 +306,27 @@ input[type="radio"] { accent-color: var(--color-ink); }
 .tl-preview { display: flex; align-items: center; gap: var(--space-2); }
 .tl-preview__bar { position: static; display: inline-block; width: calc(var(--space-10) * 4.5); height: var(--space-3); }
 .tl-preview__who { position: static; transform: none; }
+
+/* ---------- Notebook: Today's entry <-> earlier records (_notebook_swap.html) ----------
+   #nb-swap holds one arrow, or the arrow back with the earlier records; Today's entry is hidden
+   while they show. `display: contents` lets the arrow stick for the whole height of the box. */
+.nbswap { position: relative; overflow-x: clip; }
+.nbswap__other { display: contents; }
+.nbswap__other:has(.nbswap__view) + .nbswap__latest { display: none; }
+.nbswap__edge { position: sticky; top: 45vh; height: 0; z-index: 2; }
+.nbswap__edge form { margin: 0; }
+.nbswap__arrow { position: absolute; top: 0; display: flex; align-items: center; justify-content: center; width: var(--space-6); height: calc(var(--space-10) + var(--space-4)); padding: 0; cursor: pointer; font-size: var(--text-lg); line-height: 1; color: var(--color-accent); background: var(--color-sheet); border: 1px solid var(--color-rule); border-radius: var(--radius); }
+.nbswap__arrow:hover { background: var(--color-field); border-color: var(--color-accent); }
+.nbswap__arrow:focus-visible { outline-offset: calc(var(--space-1) * -1); }
+.nbswap__edge--next .nbswap__arrow { right: 0; }
+.nbswap__edge--back .nbswap__arrow { left: 0; }
+/* The gutters are as wide as the arrow, so it never sits on text or a field (phones included). */
+.nbswap .sidepanel__body, .nbswap .panel { padding-left: var(--space-6); padding-right: var(--space-6); }
+.nbswap__title { margin: 0 0 var(--space-3); }
+.nbswap__view[data-enter] { animation: nbswap-from-right 0.2s ease; }
+.nbswap__other:has([data-returned]) + .nbswap__latest { animation: nbswap-from-left 0.2s ease; }
+@keyframes nbswap-from-right { from { opacity: 0; transform: translateX(var(--space-8)); } }
+@keyframes nbswap-from-left { from { opacity: 0; transform: translateX(calc(var(--space-8) * -1)); } }
+@media (prefers-reduced-motion: reduce) { .nbswap__view[data-enter], .nbswap__other:has([data-returned]) + .nbswap__latest { animation: none; } }
+.sidepanel__bar { flex-wrap: wrap; }
+.sidepanel__links .crush-doc { height: calc(var(--space-8) + var(--space-1) / 2); font-size: var(--text-sm); color: var(--on-orange); }

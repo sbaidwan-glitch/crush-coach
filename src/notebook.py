@@ -7,6 +7,11 @@ show the same three things, so everything also works without JavaScript:
 - **Today's entry**: pick the task, add photos, write what you did and why, **Suggest specs**
   (one model run, on the button), then **Save draft** or **Publish to Crush doc**.
 - **Earlier**: every entry of the member's, 20 at a time, each with its state.
+
+An arrow on the right edge of Today's entry (panel and page) shows the same earlier entries in
+its place without changing tab (`/notebook/swap/earlier`), and an arrow on the left goes back
+(`/notebook/swap/latest`). The entry form is only hidden meanwhile, never reloaded, so what
+was typed is still there.
 - **Private notes**: words only the member can read. No task, no Drive write, no model call.
 
 An entry is a **Draft** (only its member sees it, and can edit it), **Published** (read-only
@@ -30,7 +35,7 @@ from datetime import date, timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import or_
@@ -898,6 +903,7 @@ def panel_context(
         "max_photos": photos.MAX_PHOTOS,
         "max_photo_bytes": photos.MAX_BYTES,
         "doc_link": drive_write.doc_link(),
+        "swapped": False,  # the earlier records are showing in place of Today's entry
         "status": status,
     }
     for section in show:
@@ -936,11 +942,14 @@ def render_panel(request: Request, session: Session, user: User, **kwargs: Any) 
 
 
 def render_page(request: Request, session: Session, user: User, **kwargs: Any) -> Response:
-    """The whole page: Today's entry beside Earlier (or Private notes)."""
-    side = "private" if kwargs.get("tab") == "private" else "earlier"
-    kwargs["tab"] = side if kwargs.get("tab") in ("earlier", "private") else "today"
-    context = panel_context(session, user, show=("today", side), **kwargs)
-    context["side"] = side
+    """The whole page: Today's entry, with the earlier records one arrow away (`?tab=earlier`
+    opens on them), or Today's entry beside Private notes."""
+    tab = kwargs.get("tab") if kwargs.get("tab") in ("earlier", "private") else "today"
+    kwargs["tab"] = tab
+    show = ("today",) if tab == "today" else ("today", tab)
+    context = panel_context(session, user, show=show, **kwargs)
+    context["side"] = "private" if tab == "private" else "earlier"
+    context["swapped"] = tab == "earlier"
     return templates.TemplateResponse(
         request, "notebook.html", {**context, "panel": False}, status_code=context["status"]
     )
@@ -1045,6 +1054,65 @@ def notebook_panel(
     return templates.TemplateResponse(
         request, "_notebook_panel.html", {**context, "panel": True}, status_code=context["status"]
     )
+
+
+# --- routes: the arrows (Today's entry <-> earlier records) ------------------------------------
+
+
+def render_swap(
+    request: Request,
+    session: Session,
+    user: User,
+    *,
+    where: str,
+    swapped: bool,
+    enter: bool = False,
+    **kwargs: Any,
+) -> Response:
+    """What sits beside Today's entry (the contents of #nb-swap): the earlier records with the
+    arrow back, or just the arrow to them. `enter` marks an arrow press, which slides in."""
+    context = (
+        panel_context(session, user, show=("earlier",), **kwargs) if swapped else {"status": 200}
+    )
+    context.update(user=user, panel=where != "page", swapped=swapped, enter=enter)
+    return templates.TemplateResponse(
+        request, "_notebook_swap.html", context, status_code=context["status"]
+    )
+
+
+@router.get("/notebook/swap/earlier", response_class=HTMLResponse)
+def swap_to_earlier(
+    request: Request,
+    session: Annotated[Session, Depends(db.get_session)],
+    user: CurrentUser,
+    where: Annotated[str, Query(alias="in")] = "panel",
+    filter: str = "",
+    page: str = "1",
+    enter: str = "",
+):
+    query = _query("earlier", "", "", "", filter, page)
+    if not is_htmx(request):  # opened by hand: the page that shows the same thing
+        wanted = {"tab": "earlier", "filter": query["task_filter"]}
+        return RedirectResponse(
+            "/notebook?" + urlencode({k: v for k, v in wanted.items() if v}), status_code=303
+        )
+    return render_swap(
+        request, session, user, where=where, swapped=True, enter=enter == "1",
+        tab="earlier", task_filter=query["task_filter"], page=query["page"],
+    )
+
+
+@router.get("/notebook/swap/latest", response_class=HTMLResponse)
+def swap_to_latest(
+    request: Request,
+    session: Annotated[Session, Depends(db.get_session)],
+    user: CurrentUser,
+    where: Annotated[str, Query(alias="in")] = "panel",
+):
+    """Back to Today's entry. Only the arrow comes back: the entry form is still on the page."""
+    if not is_htmx(request):
+        return RedirectResponse("/notebook", status_code=303)
+    return render_swap(request, session, user, where=where, swapped=False, enter=True)
 
 
 @router.get("/worklog", response_class=RedirectResponse)
@@ -1294,8 +1362,23 @@ def retry_entry(
     note_id: int,
     session: Annotated[Session, Depends(db.get_session)],
     user: CurrentUser,
+    view: str = "",
+    where: Annotated[str, Query(alias="in")] = "panel",
+    filter: str = "",
+    page: str = "1",
 ):
     """Retry a published entry the Crush document wouldn't take: the author's, or a lead's."""
+    swap = view == "swap" and is_htmx(request)  # pressed among the swapped-in records
+    query = _query("earlier", "", "", "", filter, page)
+
+    def show(**kwargs: Any) -> Response:
+        if swap:
+            return render_swap(
+                request, session, user, where=where, swapped=True, tab="earlier",
+                task_filter=query["task_filter"], page=query["page"], **kwargs,
+            )
+        return render_panel(request, session, user, tab="earlier", **kwargs)
+
     try:
         note = session.get(WorkNote, note_id)
         if note is None or note.state != "published" or (
@@ -1306,18 +1389,18 @@ def retry_entry(
         text, problem = publish_notice(note, result)
     except LogError as exc:
         session.rollback()
-        return _respond(request, session, user, tab="earlier", error=exc.message, status=exc.status)
+        return show(error=exc.message, status=exc.status)
     except Exception as exc:  # noqa: BLE001
         session.rollback()
         log.error("Could not retry an entry's write (%s)", type(exc).__name__)
-        return _respond(request, session, user, tab="earlier", error=DB_ERROR, status=503)
+        return show(error=DB_ERROR, status=503)
     if not is_htmx(request):
         flash(request, notice=None if problem else text, error=text if problem else None,
               posted=note.id)
         return RedirectResponse("/notebook?tab=earlier", status_code=303)
-    return render_panel(
-        request, session, user, tab="earlier", notice=None if problem else text,
-        error=text if problem else None, posted=posted_for(session, user, note.id),
+    return show(
+        notice=None if problem else text, error=text if problem else None,
+        posted=posted_for(session, user, note.id),
     )
 
 

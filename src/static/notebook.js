@@ -183,6 +183,11 @@
   // The server answers a refused form (a limit, a missing task, a bad photo) with a 4xx
   // that carries the panel again with the reason in it. htmx doesn't swap errors unless
   // told to, so tell it for the panel.
+  // (The arrows and the earlier records beside Today's entry are handled at the end of this file.)
+  function inSwap(event) {
+    return !!(event.target.closest && event.target.closest(".nbswap__edge, .nbswap__view"));
+  }
+
   document.body.addEventListener("htmx:beforeSwap", function (event) {
     var xhr = event.detail.xhr;
     var target = event.detail.target;
@@ -201,16 +206,20 @@
     area.insertBefore(notice, area.firstChild);
   }
 
-  body.addEventListener("htmx:sendError", function () {
+  body.addEventListener("htmx:sendError", function (event) {
+    if (inSwap(event)) return;
     problem("Couldn't reach the server. Nothing was lost on this page; check your connection and try again.");
   });
-  body.addEventListener("htmx:timeout", function () {
+  body.addEventListener("htmx:timeout", function (event) {
+    if (inSwap(event)) return;
     problem("That took too long. Check your connection and try again.");
   });
 
   // An entry published inside the panel: remember it, so closing refreshes the page behind.
-  body.addEventListener("htmx:afterSwap", function () {
+  body.addEventListener("htmx:afterSwap", function (event) {
     if (body.querySelector("[data-posted]")) published = true;
+    // An arrow (or the records beside Today's entry): htmx keeps focus where the member was.
+    if (event.detail.target && event.detail.target.id === "nb-swap") return;
     var title = document.getElementById("notebook-title");
     if (title) title.focus();
   });
@@ -409,4 +418,47 @@
   document.addEventListener("DOMContentLoaded", arm);
   document.body.addEventListener("htmx:afterSettle", arm);
   document.body.addEventListener("htmx:oobAfterSwap", arm);
+})();
+
+// The arrows between Today's entry and the earlier records (#nb-swap), in the side panel and on
+// /notebook. htmx does the swapping; this only says what went wrong when it can't: no
+// connection, a timeout, or an error from the server (signed out, say). A refused Retry comes
+// back as the records with the reason in them, so that one is swapped in.
+(function () {
+  function box(event) {
+    var source = event.target.closest && event.target.closest(".nbswap");
+    return source && event.target.closest(".nbswap__edge, .nbswap__view") ? source : null;
+  }
+
+  function say(event, text) {
+    var found = box(event);
+    if (!found) return;
+    var area = found.querySelector(".nbswap__view") ||
+      found.querySelector(".nbswap__latest .sidepanel__body, .nbswap__latest .panel");
+    var notice = found.querySelector("[data-swap-problem]") || document.createElement("p");
+    notice.className = "notice notice--error";
+    notice.setAttribute("role", "alert");
+    notice.setAttribute("data-swap-problem", "");
+    notice.textContent = text;
+    area.insertBefore(notice, area.firstChild);
+    notice.scrollIntoView({ block: "nearest" });
+  }
+
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var target = event.detail.target;
+    var xhr = event.detail.xhr;
+    if (target && target.id === "nb-swap" && xhr.status >= 400 && xhr.responseText.indexOf("data-nbswap-view") !== -1) {
+      event.detail.shouldSwap = true;
+      event.detail.isError = false;
+    }
+  });
+  document.addEventListener("htmx:sendError", function (event) {
+    say(event, "Couldn't reach the server. What you typed is still here; check your connection and try again.");
+  });
+  document.addEventListener("htmx:timeout", function (event) {
+    say(event, "That took too long. Check your connection and try again.");
+  });
+  document.addEventListener("htmx:responseError", function (event) {
+    say(event, "That didn't load. Reload the page and try again.");
+  });
 })();

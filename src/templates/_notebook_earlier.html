@@ -1,16 +1,22 @@
 {#- Earlier: the member's entries, newest first, 20 at a time, each with its state. A draft
     can be opened and edited; a published entry can't be changed, only followed up. Expects:
-    days, more, page, filter, filter_options, load_errors, doc_link, panel. -#}
+    days, more, page, filter, filter_options, load_errors, doc_link, panel, and `swap` when
+    shown in place of Today's entry (filter, "more" and Retry then stay there, on the page too). -#}
 {% from "components/feedback.html" import empty_state, error_state %}
 {% from "components/status.html" import status_label %}
 {% set hx = panel %}
 {% set base = "/notebook?tab=earlier" ~ (("&filter=" ~ filter) if filter else "") %}
 {% set panel_base = "/notebook/panel?tab=earlier" ~ (("&filter=" ~ filter) if filter else "") %}
+{% set where = "panel" if panel else "page" %}
+{% set list_hx = hx or swap %}
+{% set list_target = "#nb-swap" if swap else "#notebook-body" %}
+{% set more_url = ("/notebook/swap/earlier?in=" ~ where ~ (("&filter=" ~ filter) if filter else "")) if swap else panel_base %}
+{% set retry_q = ("?view=swap&in=" ~ where ~ "&page=" ~ page ~ (("&filter=" ~ filter) if filter else "")) if swap else "" %}
 {% if load_errors.earlier %}
 {{ error_state(load_errors.earlier, "/notebook?tab=earlier", "Try again") }}
 {% else %}
 {% if filter_options %}
-<form class="filter" method="get" action="/notebook"{% if hx %} hx-get="/notebook/panel" hx-target="#notebook-body" hx-swap="innerHTML"{% endif %}>
+<form class="filter" method="get" action="/notebook"{% if list_hx %} hx-get="{{ ('/notebook/swap/earlier?in=' ~ where) if swap else '/notebook/panel' }}" hx-target="{{ list_target }}" hx-swap="innerHTML"{% endif %}>
   <input type="hidden" name="tab" value="earlier">
   <div>
     <label class="field-label" for="nb-filter">Task</label>
@@ -19,7 +25,7 @@
       {% for code in filter_options %}<option value="{{ code }}"{% if code == filter %} selected{% endif %}>{{ code }}</option>{% endfor %}
     </select>
   </div>
-  <button class="btn btn--small" type="submit">Show</button>
+  <button class="btn btn--small" id="nb-filter-show" type="submit">Show</button>
 </form>
 {% endif %}
 {% for day, entries in days %}
@@ -46,7 +52,7 @@
   <div class="entry__actions">
     {% if e.write.link %}<a class="btn btn--small" href="{{ e.write.link }}" target="_blank" rel="noopener noreferrer">Open in doc</a>{% endif %}
     {% if e.state == "failed" %}
-    <form method="post" action="/notebook/entries/{{ e.id }}/retry"{% if hx %} hx-post="/notebook/entries/{{ e.id }}/retry" hx-target="#notebook-body" hx-swap="innerHTML" hx-disabled-elt="find button"{% endif %}>
+    <form method="post" action="/notebook/entries/{{ e.id }}/retry"{% if list_hx %} hx-post="/notebook/entries/{{ e.id }}/retry{{ retry_q }}" hx-target="{{ list_target }}" hx-swap="innerHTML" hx-disabled-elt="find button"{% endif %}>
       <button class="btn btn--small" type="submit">Retry</button>
     </form>
     {% endif %}
@@ -60,7 +66,7 @@
 {% else %}{{ empty_state("Nothing in your notebook yet. Write today’s entry and it appears here.") }}{% endif %}
 {% endfor %}
 {% if more %}
-<p><a class="btn" href="{{ base }}&amp;page={{ page + 1 }}"{% if hx %} hx-get="{{ panel_base }}&amp;page={{ page + 1 }}" hx-target="#notebook-body" hx-swap="innerHTML"{% endif %}>Show 20 more</a></p>
+<p><a class="btn" id="nb-more" href="{{ base }}&amp;page={{ page + 1 }}"{% if list_hx %} hx-get="{{ more_url }}{{ '&' if '?' in more_url else '?' }}page={{ page + 1 }}" hx-target="{{ list_target }}" hx-swap="innerHTML"{% endif %}>Show 20 more</a></p>
 {% endif %}
 {% if days %}<p class="hint">Everything you publish is also in the Team record, under Show work notes. Drafts are not: only you can see them.</p>{% endif %}
 {% endif %}

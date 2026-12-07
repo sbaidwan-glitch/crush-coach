@@ -6,11 +6,23 @@
   <a href="/notebook?tab={{ slug }}{{ task_q }}" hx-get="/notebook/panel?tab={{ slug }}{{ task_q }}" hx-target="#notebook-body" hx-swap="innerHTML"{% if tab == slug %} aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
+{% if tab == "today" %}
+{#- Today's entry, with the earlier records one arrow away (the tab stays Today's entry). -#}
+<div class="nbswap">
+  <div class="nbswap__other" id="nb-swap">{% include "_notebook_swap.html" %}</div>
+  <div class="nbswap__latest">
+    <div class="sidepanel__body">
+      {% include "_notebook_messages.html" %}
+      {% include "_notebook_today.html" %}
+    </div>
+  </div>
+</div>
+{% else %}
 <div class="sidepanel__body">
   {% include "_notebook_messages.html" %}
-  {% if tab == "today" %}{% include "_notebook_today.html" %}
-  {% elif tab == "earlier" %}{% include "_notebook_earlier.html" %}
+  {% if tab == "earlier" %}{% include "_notebook_earlier.html" %}
   {% else %}{% include "_notebook_private.html" %}{% endif %}
 </div>
+{% endif %}
 {#- The "your team lead has been notified" pop-up goes to the page, not into the side panel. -#}
 {% if notify %}<div id="notify-slot" hx-swap-oob="true">{% include "_notify_modal.html" %}</div>{% endif %}

@@ -1,0 +1,34 @@
+{#- What sits beside Today's entry, inside #nb-swap (htmx swaps its contents). Not `swapped`:
+    only the arrow on the right edge. `swapped`: the arrow back, on the left edge, and the
+    earlier records; CSS (extras.css, .nbswap) then hides Today's entry, which stays in the page
+    so nothing typed in it is lost. The arrows are click (tap, Enter, Space) only: opening on
+    hover would take the form away from someone writing in it. Without JavaScript they are
+    ordinary GET forms to /notebook. They share an id so htmx moves focus from one to the other.
+    Expects: swapped, panel, enter, and for the records what _notebook_earlier.html needs. -#}
+{% set where = "panel" if panel else "page" %}
+{% set scroll = "scroll:#notebook:top" if panel else "show:window:top" %}
+{% macro arrow(side, tab, url, label, glyph) %}
+<div class="nbswap__edge nbswap__edge--{{ side }}">
+  <form method="get" action="/notebook">
+    <input type="hidden" name="tab" value="{{ tab }}">
+    <button class="nbswap__arrow" id="nb-arrow" type="submit" aria-label="{{ label }}" title="{{ label }}"
+            hx-get="{{ url }}" hx-target="#nb-swap" hx-swap="innerHTML {{ scroll }}"><span aria-hidden="true">{{ glyph }}</span></button>
+  </form>
+</div>
+{% endmacro %}
+{% if swapped %}
+{{ arrow("back", "today", "/notebook/swap/latest?in=" ~ where, "Back to latest", "‹") }}
+<section class="nbswap__view {{ 'sidepanel__body' if panel else 'panel' }}" data-nbswap-view{% if enter %} data-enter{% endif %} aria-labelledby="nb-earlier-heading">
+  {% if panel %}<h3 class="panel__title nbswap__title" id="nb-earlier-heading">Earlier records</h3>
+  {% else %}<div class="panel__head">
+    <h2 class="panel__title" id="nb-earlier-heading">Earlier records</h2>
+    <a class="btn btn--small" href="/notebook?tab=private">Private notes</a>
+  </div>{% endif %}
+  {% include "_notebook_messages.html" %}
+  {% set swap = true %}
+  {% include "_notebook_earlier.html" %}
+</section>
+{% else %}
+{{ arrow("next", "earlier", "/notebook/swap/earlier?enter=1&in=" ~ where, "Show earlier records", "›") }}
+{% if enter %}<span data-returned hidden></span>{% endif %}
+{% endif %}

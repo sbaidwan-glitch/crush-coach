@@ -1,0 +1,3 @@
+{#- The Crush document (DECISIONS_DOC_ID, the one published entries are appended to), at the
+    top of the Notebook: the page and the side panel. Nothing at all when it isn't set up. -#}
+{% if crush_doc_link %}<a class="btn btn--primary crush-doc" href="{{ crush_doc_link }}" target="_blank" rel="noopener noreferrer">Crush Doc<span class="visually-hidden"> (opens in a new tab)</span></a>{% endif %}
