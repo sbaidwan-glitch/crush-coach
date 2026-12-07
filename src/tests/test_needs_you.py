@@ -15,7 +15,6 @@ from index_helpers import add_file
 from sqlmodel import select
 
 import auth
-import home
 import inbox
 import llm
 import main
@@ -402,13 +401,12 @@ def test_send_back_leaves_a_task_that_has_not_reached_the_review_stage_where_it_
     assert "Work to check" not in as_user(LEAD).get("/inbox").text
 
 
-def test_the_member_sees_sent_back_with_the_reason_on_home(session, as_user, monkeypatch):
+def test_the_member_sees_sent_back_with_the_reason_on_the_task_page(session, as_user, monkeypatch):
     task = add_task(session, "M01", "needs_review", owner="Sam Example")
     event = notify(session, task, "Look?")
     as_user(LEAD).post(f"/inbox/review/{event.id}/send-back", data={"reason": "Redo the holes."})
-    monkeypatch.setattr(home.auth, "session_user", lambda request: MEMBER)
 
-    html = as_user(MEMBER).get("/").text
+    html = as_user(MEMBER).get("/tasks/M01").text
 
     assert "Sent back:" in html and "Redo the holes." in html
 

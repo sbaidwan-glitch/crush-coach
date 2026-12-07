@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components/feedback.html" import error_state %}
+{% block title %}Build – Crush Coach{% endblock %}
+{% block heading %}
+<div class="topbar__title">
+  <div class="eyebrow">Crush / Build phase</div>
+  <h1 class="page-title">Build</h1>
+</div>
+{% endblock %}
+{% block main %}
+{% if error %}{{ error_state(error, "/build", "Try again") }}{% endif %}
+<div class="build-grid">
+  <section class="panel panel--navy rise" style="--d:.05s" aria-labelledby="crush">
+    <div class="row"><span class="lbl">Vehicle overview</span><span class="pill">Build</span></div>
+    <h2 class="panel__title" id="crush">Crush</h2>
+    <div class="vehicle__view"><div class="render"><img src="/static/img/crush.png" alt="CAD render of Crush">
+      {% for g in groups %}<a class="render__tag" href="/tasks?show=all#{{ g.slug }}" style="left:{{ g.tag[0] }}%;top:{{ g.tag[1] }}%"><span class="status status--{{ {'done': 'done', 'in_progress': 'in-progress', 'todo': 'todo'}[g.tag_state] }}"><span class="visually-hidden">{{ {'done': 'Done', 'in_progress': 'Started', 'todo': 'Not started'}[g.tag_state] }}: </span></span>{{ g.label }} {{ g.done }}/{{ g.total }}</a>{% endfor %}
+    </div></div>
+  </section>
+
+  <section class="panel panel--navy rise" style="--d:.1s" aria-labelledby="progress">
+    <div class="row"><span class="lbl">Build progress</span></div>
+    <h2 class="panel__title" id="progress">Progress</h2>
+    {#- The arc is a circle of circumference 439.8 (r = 70); the dash offset is what is NOT filled, from the real percentage. -#}
+    <div class="gauge">
+      <svg viewBox="0 0 200 200" role="img" aria-label="Build {{ total.percent }} percent complete">
+        <g class="gauge__ticks" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="none" stroke-width="6" stroke-dasharray="1.6 6.4" opacity=".55"/></g>
+        <circle class="gauge__track" cx="100" cy="100" r="70" fill="none" stroke-width="7"/>
+        <circle class="gauge__arc" cx="100" cy="100" r="70" fill="none" stroke-width="7" stroke-linecap="butt" transform="rotate(-90 100 100)" style="--off:{{ '%.1f' | format(439.8 * (1 - total.percent / 100)) }}"/>
+        <text class="gauge__pct" x="100" y="114" text-anchor="middle" aria-hidden="true">{{ total.percent }}%</text>
+      </svg>
+      <div class="gauge__text"><b>Build complete</b><span>{{ total.done }} of {{ total.total }} tasks done</span></div>
+    </div>
+    <div class="subs">
+      <div class="lbl">Subsystems</div>
+      {% for g in groups %}
+      <div class="subs__row">
+        <div class="subs__top"><a href="/tasks?show=all#{{ g.slug }}">{{ g.label }}</a><span>{{ g.done }} / {{ g.total }}</span></div>
+        <div class="bar" role="img" aria-label="{{ g.aria_label }}"><i style="width:{{ '%.1f' | format(g.done_pct) }}%;--d:{{ 0.6 + loop.index0 * 0.1 }}s"></i></div>
+      </div>
+      {% endfor %}
+    </div>
+    <a class="btn vehicle__map" href="/tasks?show=all">Open build map →</a>
+  </section>
+</div>
+{% endblock %}

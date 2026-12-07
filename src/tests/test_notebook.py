@@ -61,9 +61,12 @@ def test_the_top_bar_has_the_button_on_every_page_for_signed_in_members(session,
 
     for path in ("/", "/tasks", "/record", "/tasks/M06"):
         html = client.get(path).text
-        # Home has "+ Log today's work" in the place of the Notebook button; same link.
-        assert (">Notebook</a>" in html or "Log today" in html) and "data-notebook-open" in html, path
         assert '<dialog id="notebook"' in html and "Open full page" in html, path
+        if path == "/":  # Home has one button and no Notebook button; the sidebar link stays
+            assert ">Notebook</a>" not in html.split('<main')[1] and "Log today" not in html
+            assert 'href="/notebook"' in html
+        else:
+            assert ">Notebook</a>" in html and "data-notebook-open" in html, path
 
 
 def test_on_a_task_page_the_panel_opens_on_that_task(session, as_user):
@@ -617,8 +620,8 @@ def test_home_has_no_bottom_notebook_banner(session, as_user):
     html = as_user(MEMBER).get("/").text
 
     assert "Make today" not in html and "Open notebook" not in html
-    # The top-bar button and the sidebar link stay.
-    assert "Log today" in html and 'href="/notebook"' in html
+    # Home's own "+ Log today's work" is gone; the sidebar link stays.
+    assert "Log today" not in html and 'href="/notebook"' in html
 
 
 def test_asking_the_coach_counts_as_being_active(session, as_user):

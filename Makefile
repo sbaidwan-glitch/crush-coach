@@ -27,9 +27,9 @@ screenshots:  ## screenshot the main pages (incl. the lead Inbox and the Record)
 # PAGES: paths or screenshot names, space separated (see PAGES in src/scripts/screenshots.py).
 PAGES ?= / /tasks
 
-process-shots:  ## save screenshots for the process log: make process-shots NAME=home-redesign [PAGES="/ /tasks"] -> process/YYYY-MM-DD-NAME-page-width.png (never overwrites)
+process-shots:  ## save screenshots for the process log: make process-shots NAME=home-redesign [PAGES="/ /tasks"] [SCHEME=light|dark|both] [WIDTHS="1440 390"] -> process/YYYY-MM-DD-NAME-page-width.png (never overwrites)
 	@test -n "$(NAME)" || { echo 'Give it a name:  make process-shots NAME=home-redesign'; exit 2; }
-	cd src && ../.venv/bin/python scripts/process_shots.py "$(NAME)" $(PAGES)
+	cd src && ../.venv/bin/python scripts/process_shots.py $(if $(SCHEME),--scheme $(SCHEME)) $(if $(WIDTHS),--widths $(WIDTHS)) "$(NAME)" $(PAGES)
 
 # Package a tagged snapshot for Canvas.
 #

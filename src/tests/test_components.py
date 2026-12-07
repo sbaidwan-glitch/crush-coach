@@ -158,10 +158,16 @@ def test_task_row_links_to_the_task_and_names_the_owner(owner, expected):
     assert ("unclaimed" in html) == (owner is None)
 
 
-def test_claim_row_posts_a_start_and_comes_back_to_the_page_it_was_on():
-    html = str(macros("task_row").claim_row(task(status="todo"), "/"))
+def test_home_row_links_to_the_task_and_has_no_button():
+    html = str(macros("task_row").home_row(task(status="todo")))
 
-    assert 'action="/tasks/M04/status"' in html and 'method="post"' in html
-    assert 'name="action" value="start"' in html
-    assert 'name="next" value="/"' in html
-    assert "Claim" in html and "Enclosure · Fabricate" in html
+    assert '<a class="home-row__title" href="/tasks/M04">' in html
+    assert "Enclosure · Fabricate" in html
+    assert "<button" not in html and "<form" not in html
+
+
+def test_home_row_in_preview_is_blurred_unlinked_and_hidden_from_screen_readers():
+    html = str(macros("task_row").home_row(task(status="todo"), True))
+
+    assert 'class="is-blurred" aria-hidden="true"' in html
+    assert "<a " not in html and "<button" not in html

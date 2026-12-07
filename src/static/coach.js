@@ -406,7 +406,7 @@
     if (box) box.value = "";
   });
 
-  // A link to /tasks/CODE#coach (Home's Next-step block) lands on the coach with the message
+  // A link to /tasks/CODE#coach lands on the coach with the message
   // box ready to type in. Nothing is sent.
   function focusCoachFromHash() {
     if (window.location.hash !== "#coach") return;

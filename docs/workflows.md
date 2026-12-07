@@ -20,7 +20,7 @@ Words: Suggested / Recorded / Replaced (not proposed / confirmed / superseded). 
 
 One list of everything waiting on a lead, on its own **Inbox** tab (leads only); the Inbox link shows the count. Three card kinds, each with its own mark:
 
-1. **Work to check** (square): a member notified a lead. Shows the member, the task, the stage they were on, their message, how long ago, a link to the task and to the linked entry (a published one; a draft is named, not linked, because drafts are private). **Seen** removes the card. **Send back** needs a one-line reason: if the task is still on or past the review stage it goes back to the working stage before it, and the member sees "Sent back: <reason>" in the Active task panel on Home; if it never reached the review stage it stays and only the reason is recorded. A task that merely sits on a review stage has no card. Follow-up messages add to the same card.
+1. **Work to check** (square): a member notified a lead. Shows the member, the task, the stage they were on, their message, how long ago, a link to the task and to the linked entry (a published one; a draft is named, not linked, because drafts are private). **Seen** removes the card. **Send back** needs a one-line reason: if the task is still on or past the review stage it goes back to the working stage before it, and the member sees "Sent back: <reason>" on the task page; if it never reached the review stage it stays and only the reason is recorded. A task that merely sits on a review stage has no card. Follow-up messages add to the same card.
 2. **Answer to settle** (diamond): the question, who asked and on which task, the options with their sources, the coach's suggestion preselected and labelled, or a text box when nothing answers it. Record answer / Not now.
 3. **New task** (circle): suggested task with subsystem, type, what it unblocks and "done when". Add task / Edit / Dismiss.
 
@@ -49,7 +49,7 @@ Drafts and their photos are served only to their member; published photos to any
 
 ## Plan my next steps
 
-A button under the latest coach answer. One streamed model call over the same retrieval, no tools, about 250 tokens, in a fixed shape: **What I found** (with sources) · **What's missing** · **Do this now** · **If you need more help** (a ready-to-paste search prompt in a box with a Copy button and the warning "This text includes information from the team Drive. Paste it only into tools your team allows.") · **You should end up with** (outputs, described, no numbers) · **Then** (the task's next step, from `steps.py`, no model). It uses one of your daily coach messages. Home's "Next step" shows its "Do this now".
+A button under the latest coach answer. One streamed model call over the same retrieval, no tools, about 250 tokens, in a fixed shape: **What I found** (with sources) · **What's missing** · **Do this now** · **If you need more help** (a ready-to-paste search prompt in a box with a Copy button and the warning "This text includes information from the team Drive. Paste it only into tools your team allows.") · **You should end up with** (outputs, described, no numbers) · **Then** (the task's next step, from `steps.py`, no model). It uses one of your daily coach messages.
 
 ## Record (`docs/concepts/record.html`)
 

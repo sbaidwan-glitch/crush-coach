@@ -1,6 +1,6 @@
 """Build progress: how the tasks roll up into Crush's four parts.
 
-Pure functions over `Task` rows, so the Home and Tasks pages (and the tests) share
+Pure functions over `Task` rows, so the Build and Tasks pages (and the tests) share
 one set of numbers. Everything comes from `Task.status`: done, started (in progress
 or waiting for review) and not started.
 
@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from models import Task
 
 # One entry per part of Crush, in display order. `colour` is the number of the
-# --color-sub-N token (progress rulers, diamonds, Timeline bars; Home's bars are orange).
+# --color-sub-N token (progress rulers, diamonds, Timeline bars; Build's bars are orange).
 # `tag` is where its label sits on the render, as percentages of the image (left, top):
 # move a tag here if the render changes.
 SUBSYSTEM_GROUPS = (

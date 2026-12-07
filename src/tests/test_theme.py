@@ -76,8 +76,8 @@ def test_the_sidebar_is_numbered_and_leads_get_the_inbox_and_admin(as_user):
     assert "CRUSH" in side and "Underwater robotics" in side and "MuddSub / Crush" in side
     labels = re.findall(r'<span class="k">(\d\d) / </span>([^<]+)</span>', side)
     assert labels == [
-        ("01", "Home"), ("02", "Inbox"), ("03", "Tasks"), ("04", "Timeline"),
-        ("05", "Notebook"), ("06", "Team record"),
+        ("01", "Home"), ("02", "Inbox"), ("03", "Tasks"), ("04", "Build"), ("05", "Timeline"),
+        ("06", "Notebook"), ("07", "Team record"),
     ]
     assert 'href="/notebook"' in side and 'href="/admin"' in side and ">Lead / Admin<" in side
     assert 'aria-current="page"' in side and side.count('aria-current="page"') == 1
@@ -89,8 +89,8 @@ def test_a_member_has_no_inbox_or_admin_and_the_numbers_close_up(as_user):
     side = nav_of(as_user(SAM).get("/").text)
 
     labels = re.findall(r'<span class="k">(\d\d) / </span>([^<]+)</span>', side)
-    assert [name for _, name in labels] == ["Home", "Tasks", "Timeline", "Notebook", "Team record"]
-    assert [number for number, _ in labels] == ["01", "02", "03", "04", "05"]
+    assert [name for _, name in labels] == ["Home", "Tasks", "Build", "Timeline", "Notebook", "Team record"]
+    assert [number for number, _ in labels] == ["01", "02", "03", "04", "05", "06"]
     assert "/inbox" not in side and "/admin" not in side and "Lead / Admin" not in side
 
 
@@ -188,15 +188,19 @@ def home_html(session, as_user, user=SAM):
     return as_user(user).get("/").text
 
 
-def test_home_has_the_three_tiles_and_the_grid(session, as_user):
+def test_home_has_the_three_tiles_then_the_list_then_one_button(session, as_user):
+    session.add(Task(code="M01", title="Free one", subsystem="Enclosure", task_type="Design", stage="CAD", status="todo"))
+    session.commit()
+
     html = home_html(session, as_user)
 
     for heading in ("Notes this week", "Your tasks in review", "Available tasks"):
         assert heading in html
-    assert html.index("Notes this week") < html.index('id="crush"') < html.index('id="active-task"') < html.index('id="available"')
-    assert "Make today" not in html and "Open notebook" not in html  # no bottom banner
-    assert "Log today&rsquo;s work" in html
-    assert 'class="panel panel--navy' in html and 'class="panel panel--available' in html
+    assert html.index("Notes this week") < html.index('id="available"') < html.index("Start task")
+    assert 'class="panel panel--available home-list' in html
+    assert "Make today" not in html and "Open notebook" not in html and "Log today" not in html
+    for gone in ('id="crush"', 'id="active-task"', "gauge", "Vehicle overview", 'class="panel panel--navy'):
+        assert gone not in html, gone
 
 
 def test_the_gauge_arc_comes_from_the_real_percentage(session, as_user):
@@ -204,7 +208,7 @@ def test_the_gauge_arc_comes_from_the_real_percentage(session, as_user):
         session.add(Task(code=f"M0{i}", title="t", subsystem="Enclosure", task_type="Design", stage="CAD", status="done" if i == 0 else "todo"))
     session.commit()
 
-    html = home_html(session, as_user)
+    html = as_user(SAM).get("/build").text
 
     # 1 of 4 done = 25%: 439.8 * 0.75 is left unfilled.
     assert "--off:329.9" in html and "25%" in html and 'aria-label="Build 25 percent complete"' in html
@@ -214,19 +218,8 @@ def test_the_gauge_arc_comes_from_the_real_percentage(session, as_user):
 def test_the_decorations_are_hidden_from_screen_readers(session, as_user):
     html = home_html(session, as_user)
 
-    assert '<div class="waves" aria-hidden="true">' not in html  # no active task: no waves
     side = nav_of(html)
     assert '<svg class="sonar"' in side and 'aria-hidden="true"' in side.split('<svg class="sonar"')[1].split(">")[0]
-
-
-def test_the_waves_sit_in_the_active_task_panel_and_are_decorative(session, as_user):
-    session.add(Task(code="E01", title="Mine", subsystem="Thrusters", task_type="Print", stage="Check CAD", status="in_progress", owner="Sam Example"))
-    session.commit()
-
-    html = home_html(session, as_user)
-
-    assert '<div class="waves" aria-hidden="true"></div>' in html
-    assert (STYLES.parent / "img" / "waves.svg").exists()
 
 
 def test_the_notes_tile_counts_published_notes_only_and_your_drafts(session, as_user):
@@ -257,12 +250,3 @@ def test_the_tokens_and_components_have_four_pixel_corners():
         # (the square and diamond status marks are ::before shapes and stay square)
         sheet = re.sub(r"[^{}]*::before\s*\{[^}]*\}", "", sheet)
         assert not re.search(r"border-radius:\s*0\s*[;}]", sheet)
-
-
-def test_the_next_step_link_has_the_orange_outline_on_hover_and_focus():
-    rule = re.search(r"\.active__next:hover, \.active__next:focus-visible \{([^}]*)\}", THEME).group(1)
-
-    assert "outline: 2px solid var(--orange)" in rule and "outline-offset: 2px" in rule
-    block = re.search(r"\n\.active__next \{([^}]*)\}", THEME).group(1)
-    assert "cursor: pointer" in block and "text-decoration: none" in block
-    assert "active__ask" not in THEME and ".tagline" not in THEME

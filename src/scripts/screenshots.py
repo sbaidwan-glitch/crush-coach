@@ -36,6 +36,7 @@ SCHEMES = ("light", "dark")
 PAGES = (
     ("home", "/", "member"),
     ("home-lead", "/", "lead"),
+    ("build", "/build", "member"),
     ("tasks", "/tasks", "lead"),
     ("tasks-member", "/tasks", "member"),  # lands on Mine
     ("tasks-member-all", "/tasks?show=all", "member"),  # "Yours" marks, and Your suggestions
@@ -72,7 +73,7 @@ PAGES = (
 EXPECTED_STATUS = {"task-guest": 401, "record-guest": 401, "timeline-guest": 401}
 # Pages where the Notebook button is pressed, and the panel (a drawer) is photographed open, on
 # its Today's entry tab and then on Earlier and Private notes.
-DRAWERS = (("drawer-task", "/tasks/E01"), ("drawer-home", "/"))
+DRAWERS = (("drawer-task", "/tasks/E01"),)  # (Home has no Notebook button)
 DRAWER_TABS = (("earlier", "Earlier"), ("private", "Private notes"))
 
 # Made-up values; nothing here is a real secret, person or team data.
@@ -592,6 +593,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--pages", nargs="+", metavar="PAGE",
                         help="only these pages, each a path (/tasks) or a name from PAGES (tasks); default all")
     parser.add_argument("--out", type=Path, default=OUT, help="folder for the PNGs (default .context/screenshots)")
+    parser.add_argument("--widths", nargs="+", type=int, metavar="PX", default=list(WIDTHS),
+                        help="viewport widths in px; default 375 1280")
     parser.add_argument("--scheme", choices=("light", "dark", "both"), default="both",
                         help="colour scheme(s); default both")
     return parser.parse_args(argv)
@@ -602,6 +605,7 @@ def main(argv: list[str] | None = None) -> int:
     pages = pick_pages(args.pages) if args.pages else PAGES
     out = args.out
     schemes = SCHEMES if args.scheme == "both" else (args.scheme,)
+    widths = tuple(args.widths)
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -642,7 +646,7 @@ def main(argv: list[str] | None = None) -> int:
             wait_for(f"{base}/health")
             with sync_playwright() as p:
                 browser = p.chromium.launch()
-                for width, scheme in ((w, c) for w in WIDTHS for c in schemes):
+                for width, scheme in ((w, c) for w in widths for c in schemes):
                     suffix = "" if scheme == "light" else "-dark"
                     contexts = {}
                     for who, user in (("member", MEMBER), ("lead", LEAD), ("guest", None)):

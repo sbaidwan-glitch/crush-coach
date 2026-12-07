@@ -1,21 +1,20 @@
 {% extends "base.html" %}
 {% from "components/feedback.html" import notice as notice_box, empty_state, error_state, preview_notice %}
-{% from "components/task_row.html" import claim_row %}
+{% from "components/task_row.html" import home_row %}
 {% block title %}Home – Crush Coach{% endblock %}
-{#- Home keeps the Notebook button out of the top bar: "+ Log today's work" is the same link, in the place the concept gives it. -#}
+{#- Home has one button and no Notebook link of its own (the sidebar has it), so the top bar's Notebook button is left out here. -#}
 {% block notebook_button %}{% endblock %}
 {% block heading %}
 <div class="topbar__title">
   <div class="eyebrow">Crush / Build phase</div>
-  <h1 class="page-title">Build control</h1>
+  <h1 class="page-title">Home</h1>
 </div>
 {% endblock %}
-{% block topbar_actions %}{% if user %}<a class="btn btn--primary" href="/notebook" data-notebook-open data-panel-url="/notebook/panel?tab=today">+ Log today&rsquo;s work</a>{% endif %}{% endblock %}
 {% block main %}
-{% if preview %}{{ preview_notice() }}{% endif %}
+{% if preview %}{{ preview_notice(real="The task count") }}{% endif %}
 {% if error %}{{ error_state(error, "/", "Try again") }}{% endif %}
 {% if notice %}{{ notice_box(notice, "error") }}{% endif %}
-{#- Three tiles. The first two are about the signed-in member; a signed-out preview has only the third. -#}
+{#- 1. Three numbers. The first two are about the signed-in member; a signed-out preview has only the third. -#}
 <div class="tiles" style="--cols:{{ 1 if preview else 3 }}">
   {% if not preview %}
   <div class="tile rise" style="--d:.05s">
@@ -33,79 +32,22 @@
   </div>
 </div>
 
-<div class="home-grid">
-  <section class="panel panel--navy home-grid__tall rise" style="--d:.2s" aria-labelledby="crush">
-    <div class="row"><span class="lbl">Vehicle overview</span><span class="pill">Build</span></div>
-    <h2 class="panel__title" id="crush">Crush</h2>
-    <div class="vehicle__view"><div class="render"><img src="/static/img/crush.png" alt="CAD render of Crush">
-      {% for g in groups %}<a class="render__tag" href="/tasks?show=all#{{ g.slug }}" style="left:{{ g.tag[0] }}%;top:{{ g.tag[1] }}%"><span class="status status--{{ {'done': 'done', 'in_progress': 'in-progress', 'todo': 'todo'}[g.tag_state] }}"><span class="visually-hidden">{{ {'done': 'Done', 'in_progress': 'Started', 'todo': 'Not started'}[g.tag_state] }}: </span></span>{{ g.label }} {{ g.done }}/{{ g.total }}</a>{% endfor %}
-    </div></div>
-    {#- The arc is a circle of circumference 439.8 (r = 70); the dash offset is what is NOT filled, from the real percentage. -#}
-    <div class="gauge">
-      <svg viewBox="0 0 200 200" role="img" aria-label="Build {{ total.percent }} percent complete">
-        <g class="gauge__ticks" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="none" stroke-width="6" stroke-dasharray="1.6 6.4" opacity=".55"/></g>
-        <circle class="gauge__track" cx="100" cy="100" r="70" fill="none" stroke-width="7"/>
-        <circle class="gauge__arc" cx="100" cy="100" r="70" fill="none" stroke-width="7" stroke-linecap="butt" transform="rotate(-90 100 100)" style="--off:{{ '%.1f' | format(439.8 * (1 - total.percent / 100)) }}"/>
-        <text class="gauge__pct" x="100" y="114" text-anchor="middle" aria-hidden="true">{{ total.percent }}%</text>
-      </svg>
-      <div class="gauge__text"><b>Build complete</b><span>{{ total.done }} of {{ total.total }} tasks done</span></div>
-    </div>
-    <div class="subs">
-      <div class="lbl">Subsystems</div>
-      {% for g in groups %}
-      <div class="subs__row">
-        <div class="subs__top"><a href="/tasks?show=all#{{ g.slug }}">{{ g.label }}</a><span>{{ g.done }} / {{ g.total }}</span></div>
-        <div class="bar" role="img" aria-label="{{ g.aria_label }}"><i style="width:{{ '%.1f' | format(g.done_pct) }}%;--d:{{ 0.6 + loop.index0 * 0.1 }}s"></i></div>
-      </div>
-      {% endfor %}
-    </div>
-    <a class="btn vehicle__map" href="/tasks?show=all">Open build map →</a>
-  </section>
+{#- 2. The list: the main thing on the page, the full width of the content area. -#}
+<section class="panel panel--available home-list rise" style="--d:.2s" aria-labelledby="available">
+  <div class="panel__head">
+    <h2 class="panel__title" id="available">Available tasks</h2>
+    <a href="/tasks?show=unclaimed">View all {{ unclaimed_count }} →</a>
+  </div>
+  {% if preview %}<p class="meta">Open tasks on Crush. Titles are hidden until you sign in.</p>{% endif %}
+  {% if tasks %}
+  <ul class="home-rows">{% for t in tasks %}{{ home_row(t, preview) }}{% endfor %}</ul>
+  {% else %}
+  {{ empty_state("Every task has an owner.") }}
+  {% endif %}
+</section>
 
-  <section class="panel panel--navy active rise" style="--d:.25s" aria-labelledby="active-task">
-    {% if task %}
-    <div class="row"><span class="lbl">{{ task.code }} / {{ task.subsystem }}</span><span class="pill">{{ status_labels[task.status] }}</span></div>
-    <h2 class="panel__title" id="active-task"><a href="/tasks/{{ task.code }}">{{ task.title }}</a></h2>
-    <ol class="stages" aria-label="Steps">{% for s in stages %}<li{% if s.state == "past" %} class="is-past"{% elif s.state == "current" %} class="is-current" aria-current="step"{% endif %}>{{ s.label }}</li>{% endfor %}</ol>
-    {% if sent_back %}<p class="active__sentback" role="status"><b>Sent back:</b> {{ sent_back.reason }}<small>{{ sent_back.by }}{% if sent_back.stage %} · now on “{{ sent_back.stage }}”{% endif %}</small></p>{% endif %}
-    {#- The whole block is the way into the coach: a real link to the task page's coach section (#coach), which focuses the message box. The arrow is decoration; the hidden words finish the link's name. -#}
-    {% if next_step %}
-    <a class="active__next" href="/tasks/{{ task.code }}#coach"><b>Next step:</b> {{ next_step.text }}<small>From the coach · {{ next_step.date }}</small><span class="visually-hidden">, open the coach</span><span class="active__arrow" aria-hidden="true">↗</span></a>
-    {% else %}
-    <a class="active__next" href="/tasks/{{ task.code }}#coach">No next step yet. Ask the coach about this task and it will suggest one.<span class="visually-hidden">, open the coach</span><span class="active__arrow" aria-hidden="true">↗</span></a>
-    {% endif %}
-    <div class="active__acts">
-      <a class="btn btn--primary" href="/tasks/{{ task.code }}">Open task →</a>
-      {% if main_action %}
-      <form method="post" action="/tasks/{{ task.code }}/status">
-        <input type="hidden" name="action" value="{{ main_action[0] }}">{% if main_action[0] == "advance" %}<input type="hidden" name="step" value="{{ step_name }}">{% endif %}<input type="hidden" name="next" value="/">
-        <button class="btn" type="submit">{{ main_action[1] }}</button>
-      </form>
-      {% endif %}
-    </div>
-    {% if more_tasks %}<p class="meta">You have {{ more_tasks }} other task{{ "" if more_tasks == 1 else "s" }} in progress. <a href="/tasks?show=mine">See all yours</a>.</p>{% endif %}
-    <div class="waves" aria-hidden="true"></div>
-    {% else %}
-    <div class="row"><span class="lbl">Your task</span></div>
-    <h2 class="panel__title" id="active-task">Active task</h2>
-    {% if preview %}
-    {{ empty_state("Sign in with your team Google account to claim a task and see it here.", "/login", "Sign in with Google") }}
-    {% else %}
-    {{ empty_state("You haven’t started a task. Pick one from Available tasks below.") }}
-    {% endif %}
-    {% endif %}
-  </section>
-
-  <section class="panel panel--available rise" style="--d:.3s" aria-labelledby="available">
-    <div class="panel__head">
-      <h2 class="panel__title" id="available">Available tasks</h2>
-      <a href="/tasks?show=unclaimed">View all {{ unclaimed_count }} →</a>
-    </div>
-    {% if preview %}<p class="meta">Open tasks on Crush. Titles are hidden until you sign in.</p>{% endif %}
-    {% for t in pick_up %}{{ claim_row(t, "/", preview) }}{% else %}
-    {{ empty_state("Every task has an owner.") }}
-    {% endfor %}
-  </section>
-</div>
-
+{#- 3. The one button: the member's task in progress, or the top available task. It opens the task page. -#}
+{% if action %}
+<p class="home-cta"><a class="btn btn--primary btn--large" href="/tasks/{{ action[1] }}">{{ action[0] }}<span class="visually-hidden"> {{ action[1] }}</span></a></p>
+{% endif %}
 {% endblock %}
