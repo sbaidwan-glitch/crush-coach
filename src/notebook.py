@@ -4,9 +4,8 @@ It replaces the work log. A side panel (`/notebook/panel`, loaded into a dialog 
 `notebook.js`) and a whole page (`/notebook`, compose on the left and history on the right)
 show the same three things, so everything also works without JavaScript:
 
-- **Today's entry**: pick the task, add photos, write what you did and why, **Tidy my note**
-  (one model call, on the button), **Suggest specs** (one model run, on the button), then
-  **Save draft** or **Publish to Crush doc**.
+- **Today's entry**: pick the task, add photos, write what you did and why, **Suggest specs**
+  (one model run, on the button), then **Save draft** or **Publish to Crush doc**.
 - **Earlier**: every entry of the member's, 20 at a time, each with its state.
 - **Private notes**: words only the member can read. No task, no Drive write, no model call.
 
@@ -53,8 +52,6 @@ from auth import CurrentUser, MaybeUser, User, locked_page
 from models import (
     NOTE_STATE_LABELS,
     CoachMessage,
-    DriveChunk,
-    DriveFile,
     DriveWrite,
     LlmCall,
     NotePhoto,
@@ -71,10 +68,8 @@ log = logging.getLogger("crush_coach")
 templates = shell.templates()
 router = APIRouter()
 
-DEFAULT_TIDY_LIMIT = 20  # Tidy my note, per member per day (TIDY_DAILY_LIMIT)
 DEFAULT_SPECS_LIMIT = 10  # Suggest specs, per member per day (SPECS_DAILY_LIMIT)
 MAX_FIELD_CHARS = llm.MAX_NOTE_CHARS
-MAX_REPLY_CHARS = 300
 MAX_PRIVATE_CHARS = 2000
 PRIVATE_LIMIT = 100
 PAGE_SIZE = 20  # entries shown at a time in Earlier
@@ -86,7 +81,6 @@ DB_ERROR = "Couldn't reach the database right now. Nothing was saved. Try again.
 TABS = ("today", "earlier", "private")
 TAB_LABELS = {"today": "Today’s entry", "earlier": "Earlier", "private": "Private notes"}
 _TASK_CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,19}")
-_GOOGLE_LINK = re.compile(r"https://(?:docs|drive)\.google\.com/[^\s<>)\]]+")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _STATUS_RANK = {"in_progress": 0, "needs_review": 1, "todo": 2, "done": 3}
 FLASH_KEY = "notebook_flash"
@@ -112,10 +106,6 @@ def _limit(name: str, default: int) -> int:
 # the shorter time for its "message sent" state.
 NOTIFY_POPUP_SECONDS = 10
 NOTIFY_SAVED_SECONDS = 3
-
-
-def tidy_limit() -> int:
-    return _limit("TIDY_DAILY_LIMIT", DEFAULT_TIDY_LIMIT)
 
 
 def specs_limit() -> int:
@@ -485,24 +475,7 @@ def own_published(session: Session, user: User, note_id: int | None) -> WorkNote
     return note if note is not None and note.state == "published" else None
 
 
-# --- tidying (one model call, nothing saved) --------------------------------------------
-
-
-def tidies_today(session: Session, email: str) -> int:
-    """How many tidies the member has had today: model calls made for Tidy my note that
-    worked. (Calls logged before `llm_call.purpose` existed have none; they are told apart
-    by the tidy model.)"""
-    return session.exec(
-        select(func.count())
-        .select_from(LlmCall)
-        .where(
-            func.lower(LlmCall.member) == email.casefold(),
-            (LlmCall.purpose == "tidy")
-            | (col(LlmCall.purpose).is_(None) & (LlmCall.model == llm.tidy_model())),
-            LlmCall.status == "ok",
-            LlmCall.created_at >= localtime.day_start_utc(),
-        )
-    ).one()
+# --- suggesting specs (one model run, on the button) --------------------------------------
 
 
 def specs_today(session: Session, email: str) -> int:
@@ -519,91 +492,6 @@ def specs_today(session: Session, email: str) -> int:
             LlmCall.created_at >= localtime.day_start_utc(),
         )
     ).one()
-
-
-def linked_sources(
-    session: Session, chat: list[CoachMessage], text: str
-) -> list[dict[str, str]]:
-    """Sources the model may take specifics from: ones the coach cited in this task's chat
-    and Google links in the member's own words, each with what the local Drive index holds
-    of it (no Google call)."""
-    found = [dict(s) for s in coach._earlier_sources(chat)]
-    known = {s.get("link") for s in found}
-    found.extend(
-        {"title": "", "link": link}
-        for link in dict.fromkeys(_GOOGLE_LINK.findall(text))
-        if link not in known
-    )
-    sources = []
-    for source in found[: llm.MAX_TIDY_SOURCES]:
-        body = ""
-        file_id = llm.drive_file_id(str(source.get("link") or ""))
-        indexed = (
-            session.exec(select(DriveFile).where(DriveFile.drive_id == file_id)).first()
-            if file_id
-            else None
-        )
-        if indexed is not None:
-            chunks = session.exec(
-                select(DriveChunk.text)
-                .where(DriveChunk.file_id == indexed.id)
-                .order_by(DriveChunk.position)
-                .limit(3)
-            ).all()
-            body = "\n".join(chunks)[: llm.MAX_TIDY_SOURCE_CHARS]
-        sources.append(
-            {
-                "title": str(source.get("title") or (indexed.name if indexed else "")),
-                "link": str(source.get("link") or ""),
-                "text": body,
-            }
-        )
-    return sources
-
-
-def tidy(
-    session: Session, user: User, code: str, did: str, why: str, asked: str = "", reply: str = ""
-) -> llm.TidyResult:
-    """Tidy the member's note: one model call, logged, nothing saved. Raises LogError."""
-    task = session.exec(select(Task).where(Task.code == code)).first()
-    if task is None:
-        raise LogError("Choose which task this is about.")
-    did, why = clean(did), clean(why)
-    reply = clean(reply, MAX_REPLY_CHARS)
-    if not did:
-        raise LogError("Write what you did first, then tidy it.")
-    if tidies_today(session, user["email"]) >= tidy_limit():
-        raise LogError(
-            f"You've used today's {tidy_limit()} tidies. You can still publish your note as written."
-        )
-    thread = coach._chat(coach._history(session, task.id))
-    chat = [{"role": m.role, "content": m.content} for m in thread]
-    sources = linked_sources(session, thread, f"{did}\n{why}\n{reply}")
-    calls: list[llm.CallRecord] = []
-    error: llm.LLMError | None = None
-    result: llm.TidyResult | None = None
-    try:
-        result = llm.tidy_note(
-            coach.task_context(task), did, why, chat, sources,
-            asked=clean(asked, llm.MAX_TIDY_QUESTION_CHARS), reply=reply, record=calls.append,
-        )
-    except llm.LLMError as exc:
-        error = exc
-    except Exception as exc:  # noqa: BLE001  (never let the model break the panel)
-        log.error("Tidying a note failed unexpectedly (%s)", type(exc).__name__)
-        error = llm.LLMError("error", "The note couldn't be tidied. Try again.")
-    try:  # the cost of every tidy, failed or not (the cost-benefit analysis reads this)
-        coach._add_llm_calls(session, task.id, user["email"], calls, "tidy")
-        session.commit()
-    except Exception as exc:  # noqa: BLE001  (the member still gets their tidied note)
-        session.rollback()
-        log.error("Could not log a tidy (%s)", type(exc).__name__)
-    if result is None:
-        raise LogError(f"{error.message} You can still publish your note as written.", 502)
-    return result
-
-
-# --- suggesting specs (one model run, on the button) --------------------------------------
 
 
 def suggest_specs(session: Session, user: User, note: WorkNote) -> specs.SpecsResult:
@@ -719,16 +607,12 @@ class Submitted:
     """The entry form as posted: its text, which button was pressed, and any photos (already
     read, each at most `photos.MAX_BYTES`)."""
 
-    do: str = "save"  # which button: save, photos, tidy, specs, publish, notify, discard, remove-photo-N
+    do: str = "save"  # which button: save, photos, specs, publish, notify, discard, remove-photo-N
     task: str = ""
     did: str = ""
     why: str = ""
     entry: int | None = None
     refers: int | None = None
-    original_did: str = ""
-    original_why: str = ""
-    asked: str = ""
-    reply: str = ""
     message: str = ""  # a line to a lead sent along with "Notify team lead for review" (the form no
     # longer has a box: the pop-up asks for it afterwards)
     follow_up: bool = False  # another notification while one is unanswered (not offered on the page)
@@ -756,10 +640,6 @@ async def read_submitted(request: Request, action: str) -> Submitted:
         why=str(form.get("why") or ""),
         entry=_int(form.get("entry")),
         refers=_int(form.get("refers")),
-        original_did=str(form.get("original_did") or ""),
-        original_why=str(form.get("original_why") or ""),
-        asked=str(form.get("asked") or ""),
-        reply=str(form.get("reply") or ""),
         message=str(form.get("message") or ""),
         follow_up=str(form.get("follow_up") or "") == "1",
     )
@@ -803,11 +683,7 @@ def save_draft(session: Session, user: User, sub: Submitted, *, create: bool = T
         return None
     task = _task(session, sub.task or (note.task_code if note else ""))
     did, why = clean(sub.did), clean(sub.why)
-    original_did, original_why = clean(sub.original_did), clean(sub.original_why)
-    if original_did:  # the member's own words from before they used Tidy
-        original = original_did + (f"\n\nWhy: {original_why}" if original_why else "")
-    else:
-        original = did + (f"\n\nWhy: {why}" if why else "")
+    original = did + (f"\n\nWhy: {why}" if why else "")  # the column is required
     now = utc_now()
     if note is None:
         refers = own_published(session, user, sub.refers)
@@ -1018,7 +894,6 @@ def panel_context(
         "filter_options": [],
         "private_notes": [],
         "load_errors": {},
-        "tidy_limit": tidy_limit(),
         "specs_limit": specs_limit(),
         "max_photos": photos.MAX_PHOTOS,
         "max_photo_bytes": photos.MAX_BYTES,
@@ -1219,7 +1094,7 @@ def _respond(
     )
 
 
-ACTIONS = re.compile(r"save|photos|tidy|specs|publish|notify|discard|remove-photo-\d+")
+ACTIONS = re.compile(r"save|photos|specs|publish|notify|discard|remove-photo-\d+")
 
 
 @router.post("/notebook/entry/{action}", response_class=HTMLResponse)
@@ -1229,7 +1104,7 @@ async def entry_form(
     session: Annotated[Session, Depends(db.get_session)],
     user: CurrentUser,
 ):
-    """Every button of the entry form: save (and add photos), tidy, suggest specs, publish,
+    """Every button of the entry form: save (and add photos), suggest specs, publish,
     notify a lead, discard, or remove a photo (the `action`). The form is multipart because it may carry
     photos."""
     if not ACTIONS.fullmatch(action):
@@ -1239,14 +1114,7 @@ async def entry_form(
 
 
 def handle_entry(request: Request, session: Session, user: User, sub: Submitted) -> Response:
-    form = {
-        "task": sub.task,
-        "did": clean(sub.did),
-        "why": clean(sub.why),
-        "original_did": clean(sub.original_did),
-        "original_why": clean(sub.original_why),
-        "tidied": bool(clean(sub.original_did)),
-    }
+    form = {"task": sub.task, "did": clean(sub.did), "why": clean(sub.why)}
     entry_id = sub.entry
     try:
         return _handle(request, session, user, sub, form)
@@ -1282,8 +1150,6 @@ def _handle(request: Request, session: Session, user: User, sub: Submitted, form
     has_input = bool(clean(sub.did) or clean(sub.why) or sub.files or sub.refused or sub.entry)
     if not has_input:
         raise LogError("Write something or add a photo first.")
-    if action == "tidy":
-        return tidy_form(request, session, user, sub, form)
     note = save_draft(session, user, sub)
     added, problems = attach_photos(session, user, note, sub)
     apply_spec_choices(session, note, sub.keep, sub.spec_text)
@@ -1412,25 +1278,6 @@ def notify_message(
         return templates.TemplateResponse(request, "_notify_card.html", {"notify": state}, status_code=status)
     task = session.get(Task, event.task_id)
     return render_page(request, session, user, code=task.code if task else "", notify=state, status=status)
-
-
-def tidy_form(request: Request, session: Session, user: User, sub: Submitted, form: dict[str, Any]) -> Response:
-    """Tidy my note: the one model call. Shows the result for the member to edit; the text is
-    saved nowhere, but photos chosen with it are kept on the draft they belong to."""
-    note = None
-    if sub.files or sub.refused or sub.entry:
-        note = save_draft(session, user, sub, create=bool(sub.files or sub.refused))
-        if note is not None:
-            attach_photos(session, user, note, sub)
-            apply_spec_choices(session, note, sub.keep, sub.spec_text)
-            session.commit()
-    form["original_did"] = clean(sub.original_did) or clean(sub.did)
-    form["original_why"] = clean(sub.original_why) if sub.original_did else clean(sub.why)
-    result = tidy(session, user, sub.task, sub.did, sub.why, sub.asked, sub.reply)
-    form.update(did=result.did, why=result.why, tidied=True, question=result.question,
-                kept_original=result.kept_original)
-    return render_panel(request, session, user, entry_id=note.id if note else sub.entry,
-                        form=form, code=sub.task, refers_id=sub.refers)
 
 
 def discard(session: Session, note: WorkNote) -> None:

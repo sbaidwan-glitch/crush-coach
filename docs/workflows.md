@@ -14,7 +14,7 @@ Words: Suggested / Recorded / Replaced (not proposed / confirmed / superseded). 
 | Task | Start → Move to next stage (Finish task on the last), on every stage including a review stage; optionally **Notify team lead for review** (Notebook) | Moves any task too; sees notifications in the Inbox: Seen / Send back (with a reason) |
 | Answers | "Ask a lead to settle this" from a coach answer | Record answer (pick the coach's suggestion, another value, or type one) |
 | Tasks | Suggest a task | Add / Edit / Dismiss |
-| Notebook | Draft → tidy / suggest specs → publish (no lead approval); notify a lead (separate button) | Read published entries in the Record and the weekly digest |
+| Notebook | Draft → suggest specs → publish (no lead approval); notify a lead (separate button) | Read published entries in the Record and the weekly digest |
 
 ## Needs you (the lead Inbox tab, `docs/concepts/home-lead.html`)
 
@@ -35,7 +35,7 @@ A member's own entries about what they did on a task, and why. A side panel (top
 - **Published** (filled circle): read-only. To fix one, add **a follow-up**: a new entry that refers to it ("Adds to your 12 Nov entry"). Existing notes are Published.
 - **Failed to publish** (filled square): published here, but the Crush document wouldn't take it. **Retry**.
 
-**Today's entry**: task picker (defaults to the task you worked on today), photos (up to 6; the first button opens the camera on a phone; each is shrunk in the browser to about 1,600 px and 1.5 MB, the server checks the real file type and strips location data), **What I did**, **Why (recommended)**, **Tidy my note** (one model call, on the button; may add specifics only from your text, your coach chat on the task or a linked source; asks at most one question), **Suggest specs** (one model run, on the button, with the reference-book search and the calculator; each suggestion has the spec, a unit and a source link; one with no source is dropped and the page says how many; you tick which to keep and may edit the wording; accepted / edited / rejected counts are kept in `note_spec` and shown to leads on `/admin`), then **Save draft**, **Publish to Crush doc** or **Notify team lead for review** (see below).
+**Today's entry**: task picker (defaults to the task you worked on today), photos (up to 6; the first button opens the camera on a phone; each is shrunk in the browser to about 1,600 px and 1.5 MB, the server checks the real file type and strips location data), **What I did**, **Why (recommended)**, **Suggest specs** (one model run, on the button, with the reference-book search and the calculator; each suggestion has the spec, a unit and a source link; one with no source is dropped and the page says how many; you tick which to keep and may edit the wording; accepted / edited / rejected counts are kept in `note_spec` and shown to leads on `/admin`), then **Save draft**, **Publish to Crush doc** or **Notify team lead for review** (see below).
 
 **Publish** uploads the photos to a "Notebook photos" folder inside the writable Drive folder, then appends to the Crush document under the subsystem's tab and that day's heading: "Name · CODE: what. Why: …", a line per accepted spec, and a link to each photo. Append-only, once (`DriveWrite`). If a photo can't be uploaded the text is still published and the page says the photos stayed in the app. No lead approves an entry.
 
@@ -60,4 +60,4 @@ Read-only. By subsystem, grouped by date, newest first. **Answer** entries (bold
 - Any lead can settle an answer or answer a notification (Seen / Send back). A lead who notifies themselves gets a card like any other. Old History rows that say "approved" or "self-approved" stay as they were.
 - Answers need a lead. Notebook entries and task moves don't.
 - Drive writes are append-only, signed and dated; a failed write keeps the entry in the app as "Failed to publish" with Retry.
-- The model runs only on a button press: Ask, Recommend, Plan my next steps, Tidy my note, Suggest specs, Explain this, Weekly review.
+- The model runs only on a button press: Ask, Recommend, Plan my next steps, Suggest specs, Explain this, Weekly review.

@@ -1,14 +1,10 @@
-"""The Notebook: the side panel and its three tabs, Tidy my note (one model call, on the
-button), publishing without a lead, the Crush document write and its retry, the leaving nudge,
+"""The Notebook: the side panel and its three tabs, publishing without a lead, the Crush document write and its retry, the leaving nudge,
 and where entries show up (History, Record). Made-up people and tasks; the model and Google
 are fakes. Photos, specs, private notes and the plan button have their own files."""
 
-import json
-import re
 from datetime import timedelta
 from pathlib import Path
 
-import fake_openai as fake
 import pytest
 from fake_crush_doc import DOC_ID
 from fake_google import http_error
@@ -26,17 +22,13 @@ from notebook_helpers import (
 )
 
 import drive_write
-import llm
 import localtime
 import main
 import notebook
 from models import (
     CoachMessage,
     Decision,
-    DriveChunk,
-    DriveFile,
     DriveWrite,
-    LlmCall,
     PrivateNote,
     TaskEvent,
     WorkNote,
@@ -45,10 +37,9 @@ from models import (
 
 DID = "tacked the 4 walls and welded 2 corners, one warped a bit so clamped it to the fixture plate"
 WHY = "did opposite corners first so the heat pulls evenly"
-TIDIED = {
+POSTED = {
     "did": "Tack-welded all 4 walls and fully welded 2 corners. One warped slightly, so it was clamped to the fixture plate.",
     "why": "Welded opposite corners first so the heat pulls evenly.",
-    "question": "Which two corners did you fully weld?",
 }
 
 
@@ -115,7 +106,7 @@ def test_the_panel_has_three_tabs_and_the_entry_form(session, as_user):
     assert 'aria-current="true">Today’s entry' in html
     assert "What I did" in html and "Why <span" in html and "(recommended)" in html
     assert '<option value="M06" selected>' in html
-    for button in ("Tidy my note", "Suggest specs", "Save draft", "Publish to Crush doc"):
+    for button in ("Suggest specs", "Save draft", "Publish to Crush doc"):
         assert button in html
     assert "Add photos" in html and 'capture="environment"' in html and 'type="file"' in html
     assert 'action="/notebook/entry/publish"' in html and 'enctype="multipart/form-data"' in html
@@ -167,159 +158,7 @@ def test_a_database_failure_says_so_in_the_panel(session, as_user, monkeypatch):
     assert "hunter2" not in response.text and "Earlier" in response.text
 
 
-# --- Tidy my note --------------------------------------------------------------------------
-
-
-def tidy(client, did=DID, why=WHY, **extra):
-    data = {"task": "M06", "did": did, "why": why, **extra}
-    return client.post("/notebook/entry/tidy", data=data, headers=HTMX)
-
-
-def test_tidy_calls_the_small_model_once_shows_the_result_and_saves_nothing(session, as_user, monkeypatch):
-    add_task(session)
-    model = use_model(monkeypatch, fake.reply(json.dumps(TIDIED), cost=None, input_tokens=900, output_tokens=120))
-
-    response = tidy(as_user(MEMBER))
-
-    assert response.status_code == 200
-    assert len(model.requests) == 1 and model.requests[0]["model"] == "claude-haiku-4-5"
-    html = response.text
-    assert "Tidied note · check it before you publish" in html
-    assert TIDIED["did"] in html and TIDIED["why"] in html  # editable, in the boxes
-    assert "One thing is missing:" in html and "Which two corners did you fully weld?" in html
-    assert 'name="reply"' in html and 'name="asked"' in html
-    assert "Publish to Crush doc" in html and "Tidy again" in html
-    assert f'name="original_did" value="{DID}"' in html  # their own words are kept for later
-    assert stored(session, WorkNote) == [] and stored(session, DriveWrite) == []
-
-
-def test_each_tidy_is_logged_with_its_cost(session, as_user, monkeypatch):
-    task = add_task(session)
-    use_model(monkeypatch, fake.reply(json.dumps(TIDIED), cost=None, input_tokens=900, output_tokens=120))
-
-    tidy(as_user(MEMBER))
-
-    (call,) = stored(session, LlmCall)
-    assert call.model == "claude-haiku-4-5" and call.status == "ok"
-    assert (call.input_tokens, call.output_tokens) == (900, 120)
-    assert call.cost == pytest.approx((900 * 1.0 + 120 * 5.0) / 1_000_000)
-    assert call.task_id == task.id and call.member == "sam@example.edu"
-
-
-def test_the_model_sees_the_note_the_coach_chat_and_the_index_text_of_a_cited_source(session, as_user, monkeypatch):
-    task = add_task(session)
-    link = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit"
-    session.add(CoachMessage(task_id=task.id, member=MEMBER["email"], role="user", content="Which plate do I clamp to?"))
-    session.add(
-        CoachMessage(
-            task_id=task.id, member="Coach", role="assistant", content="Use Fixture Plate B.",
-            meta=json.dumps({"sources": [{"title": "Weld notes", "link": link, "modified": "2026-10-01"}]}),
-        )
-    )
-    indexed = DriveFile(
-        drive_id="1AbCdEfGhIjKlMnOp", name="Weld notes", mime_type="application/vnd.google-apps.document",
-        kind="doc", text_status="ok", web_link=link,
-    )
-    session.add(indexed)
-    session.commit()
-    session.add(DriveChunk(file_id=indexed.id, position=0, heading="Plates", text="Fixture Plate B holds the walls."))
-    session.commit()
-    model = use_model(monkeypatch, fake.reply(json.dumps({**TIDIED, "question": None})))
-
-    tidy(as_user(MEMBER))
-
-    user_message = model.requests[0]["messages"][1]["content"]
-    assert DID in user_message and "Which plate do I clamp to?" in user_message
-    assert "Use Fixture Plate B." in user_message
-    assert "Weld notes" in user_message and "Fixture Plate B holds the walls." in user_message
-
-
-def test_answering_the_question_tidies_again_with_the_answer_and_does_not_ask_twice(session, as_user, monkeypatch):
-    add_task(session)
-    second = {
-        "did": "Tack-welded all 4 walls and fully welded the front-left and rear-right corners.",
-        "why": TIDIED["why"],
-        "question": "Anything else?",
-    }
-    model = use_model(monkeypatch, fake.reply(json.dumps(second)))
-
-    response = tidy(
-        as_user(MEMBER), did=TIDIED["did"], why=TIDIED["why"], original_did=DID, original_why=WHY,
-        asked=TIDIED["question"], reply="front-left and rear-right",
-    )
-
-    sent = model.requests[0]["messages"][1]["content"]
-    assert "Earlier question: Which two corners did you fully weld?" in sent and "front-left and rear-right" in sent
-    assert "front-left and rear-right corners" in response.text
-    assert "One thing is missing" not in response.text
-    assert f'name="original_did" value="{DID}"' in response.text  # still their first words
-
-
-def test_a_rewrite_that_invents_a_detail_keeps_the_members_words_and_says_so(session, as_user, monkeypatch):
-    add_task(session)
-    invented = {"did": "Tack-welded 4 walls and welded 3 corners with 6082A12 clamps.", "why": WHY, "question": None}
-    use_model(monkeypatch, fake.reply(json.dumps(invented)))
-
-    html = tidy(as_user(MEMBER)).text
-
-    assert DID in html and "6082A12" not in html
-    assert "added a detail that isn’t in your note" in html
-
-
-def test_a_failed_tidy_keeps_the_text_says_why_and_still_lets_them_publish(session, as_user, monkeypatch):
-    add_task(session)
-    use_model(monkeypatch, fake.timed_out())
-
-    response = tidy(as_user(MEMBER))
-
-    assert response.status_code == 502
-    assert "Took too long" in response.text and "publish your note as written" in response.text
-    assert DID in response.text and "Publish to Crush doc" in response.text
-    (call,) = stored(session, LlmCall)
-    assert call.status == "timeout" and call.purpose == "tidy"
-    assert stored(session, WorkNote) == []
-
-
-def test_a_model_error_does_not_leak_anything(session, as_user, monkeypatch):
-    add_task(session)
-    use_model(monkeypatch, fake.server_error())
-
-    response = tidy(as_user(MEMBER))
-
-    assert "sk-secret-123" not in response.text and "The AI service failed" in response.text
-
-
-def test_tidy_with_nothing_written_asks_for_it_without_calling_the_model(session, as_user, monkeypatch):
-    add_task(session)
-    model = use_model(monkeypatch)
-
-    response = tidy(as_user(MEMBER), did="   ")
-
-    assert response.status_code == 400 and "Write what you did first" in response.text
-    assert model.requests == []
-
-
-def test_tidy_has_a_daily_limit_but_posting_does_not(session, as_user, monkeypatch):
-    add_task(session)
-    monkeypatch.setenv("TIDY_DAILY_LIMIT", "1")
-    model = use_model(monkeypatch, fake.reply(json.dumps(TIDIED)))
-    client = as_user(MEMBER)
-
-    assert tidy(client).status_code == 200
-    blocked = tidy(client)
-
-    assert blocked.status_code == 400 and "used today's 1 tidies" in blocked.text.replace("&#39;", "'")
-    assert "publish your note as written" in blocked.text
-    assert len(model.requests) == 1
-
-
-def test_tidy_works_as_a_whole_page_without_htmx(session, as_user, monkeypatch):
-    add_task(session)
-    use_model(monkeypatch, fake.reply(json.dumps(TIDIED)))
-
-    response = as_user(MEMBER).post("/notebook/entry/tidy", data={"task": "M06", "did": DID, "why": WHY})
-
-    assert "<!doctype html>" in response.text and TIDIED["did"] in response.text
+# --- the model ----------------------------------------------------------------------------------
 
 
 def test_the_model_is_never_called_by_opening_pages(session, as_user, monkeypatch):
@@ -337,14 +176,14 @@ def test_the_model_is_never_called_by_opening_pages(session, as_user, monkeypatc
 
 
 def post(client, **data):
-    data = {"task": "M06", "did": TIDIED["did"], "why": TIDIED["why"], **data}
+    data = {"task": "M06", "did": POSTED["did"], "why": POSTED["why"], **data}
     return client.post("/notebook/entry/publish", data=data, headers=HTMX)
 
 
 def test_posting_saves_the_note_keeps_their_own_words_and_writes_the_document(session, as_user, doc):
     task = add_task(session)
 
-    response = post(as_user(MEMBER), original_did=DID, original_why=WHY)
+    response = post(as_user(MEMBER))
 
     assert response.status_code == 200
     (note,) = stored(session, WorkNote)
@@ -352,12 +191,12 @@ def test_posting_saves_the_note_keeps_their_own_words_and_writes_the_document(se
         "sam@example.edu", "Sam Example", task.id, "M06",
     )
     assert note.subsystem == "Enclosure"
-    assert note.did == TIDIED["did"] and note.why == TIDIED["why"]
-    assert note.original == f"{DID}\n\nWhy: {WHY}"
+    assert note.did == POSTED["did"] and note.why == POSTED["why"]
+    assert note.original == f"{POSTED['did']}\n\nWhy: {POSTED['why']}"
     assert note.posted_at is not None
     assert doc.lines("Enclosure") == [
         TODAY,
-        f"Sam Example · M06: {TIDIED['did']} Why: {TIDIED['why']}",
+        f"Sam Example · M06: {POSTED['did']} Why: {POSTED['why']}",
     ]
     (write,) = stored(session, DriveWrite)
     assert (write.kind, write.ref_id, write.status) == ("note", note.id, "written")
@@ -370,7 +209,7 @@ def test_posting_needs_no_lead(session, as_user, doc):
     assert len(stored(session, WorkNote)) == 1
 
 
-def test_posting_without_tidy_keeps_the_text_as_both_note_and_original(session, as_user, doc):
+def test_posting_keeps_the_text_as_both_note_and_original(session, as_user, doc):
     add_task(session)
 
     post(as_user(MEMBER), did="Sanded the lid", why="")
@@ -387,7 +226,7 @@ def test_after_publishing_earlier_shows_it_with_its_state_and_where_it_went(sess
 
     assert 'aria-current="true">Earlier' in html and "data-posted" in html
     assert "Published. Written to the Enclosure tab of the Crush document." in html
-    assert TIDIED["did"] in html and f"Why: {TIDIED['why']}" in html
+    assert POSTED["did"] in html and f"Why: {POSTED['why']}" in html
     assert '<span class="status status--done">Published</span>' in html  # a mark and the word
     assert "Open in doc" in html and "Add a follow-up" in html
     assert "Retry" not in html and "Edit draft" not in html
@@ -896,11 +735,6 @@ def test_removing_a_task_keeps_the_notes_in_the_notebook(session, as_user):
     assert "Cut the panels." in as_user(MEMBER).get("/notebook/panel?tab=earlier").text
 
 
-def test_the_work_notes_text_in_the_prompt_files_exists():
-    assert "Never invent" in llm.tidy_prompt()
-    assert re.search(r"one short question", llm.tidy_prompt())
-
-
 # --- recorded answers go to the Crush document when a lead records them ------------------------------------
 
 
@@ -1308,7 +1142,7 @@ def test_no_other_member_or_lead_sees_a_draft_anywhere(session, as_user, doc):
             assert "SECRET-DRAFT-MARKER" not in response.text and "SECRET-WHY-MARKER" not in response.text, (who["name"], path)
         # They can't act on it either.
         data = {"entry": str(note.id), "task": "M06", "did": "hijacked"}
-        for action in ("save", "publish", "discard", "tidy", "specs"):
+        for action in ("save", "publish", "discard", "specs"):
             assert viewer.post(f"/notebook/entry/{action}", data=data, headers=HTMX).status_code in (400, 404), action
         assert viewer.post(f"/notebook/entries/{note.id}/retry", headers=HTMX).status_code == 404
 

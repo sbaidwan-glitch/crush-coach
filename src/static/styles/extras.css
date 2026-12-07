@@ -117,6 +117,17 @@ input[type="checkbox"] { accent-color: var(--color-ink); width: var(--space-4); 
 .remove-list li { padding: var(--space-1) 0; }
 .nowrap { white-space: nowrap; }
 
+/* ---------- Task page: folded sections (native <details>) ----------
+   Closed, a panel is its title and a chevron (down; up when open). The whole row is the
+   control. Child selectors, so the step editor's own <details> inside is left alone. */
+.fold { padding: 0; }
+.fold > details > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-radius: var(--radius); cursor: pointer; list-style: none; }
+.fold > details > summary::-webkit-details-marker { display: none; }
+.fold > details > summary::after { content: ""; flex: none; width: var(--space-2); height: var(--space-2); margin-right: var(--space-1); border: solid currentColor; border-width: 0 medium medium 0; transform: rotate(45deg); }
+.fold > details[open] > summary::after { transform: rotate(225deg); }
+.fold__body { padding: 0 var(--space-5) var(--space-5); }
+.fold__body > :first-child { margin-top: 0; }
+
 /* ---------- Step editor ---------- */
 .steps-editor summary { cursor: pointer; padding: var(--space-2) 0; font-weight: var(--weight-semibold); }
 .steps-editor__list { list-style: none; margin: 0; padding: 0; }
@@ -181,7 +192,7 @@ input[type="radio"] { accent-color: var(--color-ink); }
   .record-line { flex-wrap: wrap; }
 }
 
-/* ---------- Notebook: side panel, tidy and ask-back boxes ----------
+/* ---------- Notebook: side panel ----------
    Folded in from docs/concepts' flow.css (task-log.html), converted to tokens. The panel
    is a <dialog> drawer on the right (notebook.js), or a plain panel on /notebook. */
 .sidepanel { border-radius: var(--radius); background: var(--color-sheet); border: 1px solid var(--color-rule); padding: 0; color: var(--color-ink); }
@@ -198,15 +209,6 @@ input[type="radio"] { accent-color: var(--color-ink); }
 .notebook-form .field-label:first-child, .notebook-form legend + .field-label { margin-top: 0; }
 .notebook-form textarea.field-input { min-height: calc(var(--space-10) * 2); }
 .optional { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); }
-.tidy { border-radius: var(--radius); border: 1px solid var(--color-accent); border-left-width: var(--panel-rule); padding: var(--space-3) var(--space-4); margin-top: var(--space-4); background: var(--color-sheet); }
-.tidy h3 { font-size: var(--text-sm); margin: 0 0 var(--space-2); font-weight: var(--weight-semibold); }
-.tidy p { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
-.tidy .notice { margin: var(--space-2) 0 0; }
-.ask-back { border-radius: var(--radius); background: var(--color-field); border: 1px solid var(--color-review); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); margin-top: var(--space-3); }
-.ask-back p { margin: 0 0 var(--space-2); }
-.notebook-original { margin-top: var(--space-3); font-size: var(--text-sm); }
-.notebook-original summary { cursor: pointer; padding: var(--space-1) 0; }
-.notebook-original p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .notebook-form .actions { align-items: center; }
 .sidepanel .entry form { margin: var(--space-2) 0 0; }
 .sidepanel .day:first-child { margin-top: 0; }

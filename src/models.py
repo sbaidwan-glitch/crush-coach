@@ -176,8 +176,8 @@ class LlmCall(SQLModel, table=True):
     finish_reason: str | None = None  # stop, length (hit the output cap), tool_calls
     reasoning_tokens: int | None = None  # hidden thinking tokens, if the model says
     tool_called: bool = False  # the model asked for the live Drive read
-    # What the call was for: coach, recommend, plan, settle, tidy or specs. Null on calls
-    # logged before this column existed.
+    # What the call was for: coach, recommend, plan, settle or specs. Null on calls
+    # logged before this column existed; older rows may also say "tidy" (a removed feature).
     purpose: str | None = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utc_now)
 
@@ -442,9 +442,7 @@ class TaskSuggestion(SQLModel, table=True):
 class WorkNote(SQLModel, table=True):
     """One entry in a member's notebook: what they did on a task, and why.
 
-    Published by the member themselves; no lead approves it. `original` is what the member
-    wrote before "Tidy my note" (the same text again if they didn't use it), so the
-    member's own words are never lost. `task_code` and `subsystem` are kept as text,
+    Published by the member themselves; no lead approves it. `task_code` and `subsystem` are kept as text,
     so the note outlives its task being removed (`task_id` is then unset).
     """
 
@@ -456,9 +454,11 @@ class WorkNote(SQLModel, table=True):
     task_id: int | None = Field(default=None, foreign_key="task.id", index=True)
     task_code: str
     subsystem: str = Field(index=True)
-    did: str  # what they did (the tidied text if they used Tidy and kept it)
+    did: str  # what they did
     why: str = ""  # why they did it that way (recommended, not required)
-    original: str  # the member's own words before any tidying
+    # A copy of `did` and `why`; nothing reads it. On older entries it can differ: the
+    # member's words from before an AI rewrite (a removed feature).
+    original: str
     # `draft`: only its member can see it, and it can still be edited. `published`: the
     # member pressed Publish; it is read-only from then on. Whether the Crush document
     # got it is the `drive_write` row (a failed write shows as "Failed to publish").
