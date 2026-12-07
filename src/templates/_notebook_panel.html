@@ -7,13 +7,16 @@
   {% endfor %}
 </nav>
 {% if tab == "today" %}
-{#- Today's entry, with the earlier records one arrow away (the tab stays Today's entry). -#}
-<div class="nbswap">
-  <div class="nbswap__other" id="nb-swap">{% include "_notebook_swap.html" %}</div>
-  <div class="nbswap__latest">
-    <div class="sidepanel__body">
-      {% include "_notebook_messages.html" %}
-      {% include "_notebook_today.html" %}
+{#- Today's entry, with the earlier records one toggle away (the tab stays Today's entry). -#}
+<div class="nbcard">
+  <div class="nbcard__head nbcard__head--panel">{% include "_notebook_toggle.html" %}</div>
+  <div class="nbswap">
+    <div class="nbswap__other" id="nb-swap" role="tabpanel" aria-labelledby="nb-tab-earlier">{% include "_notebook_swap.html" %}</div>
+    <div class="nbswap__latest" id="nb-today" role="tabpanel" aria-labelledby="nb-tab-today">
+      <div class="sidepanel__body">
+        {% include "_notebook_messages.html" %}
+        {% include "_notebook_today.html" %}
+      </div>
     </div>
   </div>
 </div>

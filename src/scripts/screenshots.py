@@ -58,7 +58,7 @@ PAGES = (
     # the same content; see DRAWERS). E01 has a draft with photos and suggested specs.
     ("notebook", "/notebook?task=E01", "member"),
     ("notebook-blank", "/notebook?task=M04", "member"),
-    ("notebook-earlier", "/notebook?tab=earlier", "member"),  # after the arrow
+    ("notebook-earlier", "/notebook?tab=earlier", "member"),  # the toggle on Earlier
     ("notebook-private", "/notebook?tab=private", "member"),
     ("notebook-lead", "/notebook", "lead"),
     ("task-plan", "/tasks/M02", "member"),
@@ -717,13 +717,13 @@ def main(argv: list[str] | None = None) -> int:
                         page.screenshot(path=str(target))
                         print(f"opened the Notebook on {path} at {width}px ({scheme}) -> {shown(target)}")
                         if name == "drawer-task":
-                            # The arrow: the earlier records in place of Today's entry.
-                            page.click('#notebook-body [aria-label="Show earlier records"]')
+                            # The toggle: the earlier records in place of Today's entry.
+                            page.click("#notebook-body #nb-tab-earlier")
                             page.wait_for_selector("#notebook-body [data-nbswap-view]")
                             page.wait_for_timeout(300)  # the slide
                             target = out / f"drawer-swapped{suffix}-{width}.png"
                             page.screenshot(path=str(target))
-                            print(f"pressed the arrow at {width}px ({scheme}) -> {shown(target)}")
+                            print(f"pressed Earlier at {width}px ({scheme}) -> {shown(target)}")
                             for slug, label in DRAWER_TABS:
                                 page.click(f'#notebook-body .sidepanel__tabs a:has-text("{label}")')
                                 page.wait_for_selector(f'#notebook-body .sidepanel__tabs a[aria-current="true"]:has-text("{label}")')

@@ -8,10 +8,10 @@ show the same three things, so everything also works without JavaScript:
   (one model run, on the button), then **Save draft** or **Publish to Crush doc**.
 - **Earlier**: every entry of the member's, 20 at a time, each with its state.
 
-An arrow on the right edge of Today's entry (panel and page) shows the same earlier entries in
-its place without changing tab (`/notebook/swap/earlier`), and an arrow on the left goes back
-(`/notebook/swap/latest`). The entry form is only hidden meanwhile, never reloaded, so what
-was typed is still there.
+A **Today | Earlier (N)** toggle in the card header (panel and page) shows the same earlier
+entries in place of Today's entry without changing tab (`/notebook/swap/earlier`) and goes
+back (`/notebook/swap/latest`). The entry form is only hidden meanwhile, never reloaded, so
+what was typed is still there.
 - **Private notes**: words only the member can read. No task, no Drive write, no model call.
 
 An entry is a **Draft** (only its member sees it, and can edit it), **Published** (read-only
@@ -432,6 +432,15 @@ def earlier_entries(
             days.append((view["date"], []))
         days[-1][1].append(view)
     return days, more
+
+
+def entry_count(session: Session, user: User) -> int:
+    """How many entries Earlier lists for the member (the N in "Earlier (N)")."""
+    return session.exec(
+        select(func.count())
+        .select_from(WorkNote)
+        .where(func.lower(WorkNote.member) == user["email"].casefold())
+    ).one()
 
 
 def task_filter_options(session: Session, user: User) -> list[str]:
@@ -904,6 +913,7 @@ def panel_context(
         "max_photo_bytes": photos.MAX_BYTES,
         "doc_link": drive_write.doc_link(),
         "swapped": False,  # the earlier records are showing in place of Today's entry
+        "earlier_count": 0,  # on the toggle; 0 shows no number
         "status": status,
     }
     for section in show:
@@ -923,6 +933,12 @@ def panel_context(
             context["load_errors"][section] = (
                 "Couldn't load this from the database right now. Try again in a moment."
             )
+    if "today" in show:
+        try:  # on its own: without it the toggle just has no number
+            context["earlier_count"] = entry_count(session, user)
+        except Exception as exc:  # noqa: BLE001
+            session.rollback()
+            log.error("Could not count the member's entries (%s)", type(exc).__name__)
     return context
 
 
@@ -942,7 +958,7 @@ def render_panel(request: Request, session: Session, user: User, **kwargs: Any) 
 
 
 def render_page(request: Request, session: Session, user: User, **kwargs: Any) -> Response:
-    """The whole page: Today's entry, with the earlier records one arrow away (`?tab=earlier`
+    """The whole page: Today's entry, with the earlier records one toggle away (`?tab=earlier`
     opens on them), or Today's entry beside Private notes."""
     tab = kwargs.get("tab") if kwargs.get("tab") in ("earlier", "private") else "today"
     kwargs["tab"] = tab
@@ -1056,7 +1072,7 @@ def notebook_panel(
     )
 
 
-# --- routes: the arrows (Today's entry <-> earlier records) ------------------------------------
+# --- routes: the toggle (Today's entry <-> earlier records) ------------------------------------
 
 
 def render_swap(
@@ -1069,8 +1085,8 @@ def render_swap(
     enter: bool = False,
     **kwargs: Any,
 ) -> Response:
-    """What sits beside Today's entry (the contents of #nb-swap): the earlier records with the
-    arrow back, or just the arrow to them. `enter` marks an arrow press, which slides in."""
+    """The contents of #nb-swap, beside Today's entry: the earlier records, or nothing (which
+    shows Today's entry again). `enter` marks a press of the toggle, which slides in."""
     context = (
         panel_context(session, user, show=("earlier",), **kwargs) if swapped else {"status": 200}
     )
@@ -1109,7 +1125,7 @@ def swap_to_latest(
     user: CurrentUser,
     where: Annotated[str, Query(alias="in")] = "panel",
 ):
-    """Back to Today's entry. Only the arrow comes back: the entry form is still on the page."""
+    """Back to Today's entry. Nothing to show comes back: the entry form is still on the page."""
     if not is_htmx(request):
         return RedirectResponse("/notebook", status_code=303)
     return render_swap(request, session, user, where=where, swapped=False, enter=True)

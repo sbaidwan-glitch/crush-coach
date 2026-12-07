@@ -1,0 +1,16 @@
+{#- Today | Earlier (N), in the card header (the page) or under the panel's tabs. Two tabs over
+    #nb-today and #nb-swap: htmx fetches, notebook.js keeps aria-selected in step with what is
+    showing and moves between them with the arrow keys. Without JavaScript they are the submit
+    buttons of a plain GET to /notebook. Expects: swapped, panel, earlier_count. -#}
+{% set where = "panel" if panel else "page" %}
+{% macro option(value, controls, selected, url) %}
+<button class="btn btn--small" type="submit" name="tab" value="{{ value }}" role="tab" id="nb-tab-{{ value }}"
+        aria-controls="{{ controls }}" aria-selected="{{ 'true' if selected else 'false' }}"
+        hx-get="{{ url }}" hx-target="#nb-swap" hx-swap="innerHTML" hx-sync="closest form:replace">{{ caller() }}</button>
+{% endmacro %}
+<form class="nbtoggle" method="get" action="/notebook">
+  <div class="nbtoggle__list" role="tablist" aria-label="Today or earlier entries">
+    {% call option("today", "nb-today", not swapped, "/notebook/swap/latest?in=" ~ where) %}Today{% endcall %}
+    {% call option("earlier", "nb-swap", swapped, "/notebook/swap/earlier?enter=1&in=" ~ where) %}Earlier{% if earlier_count %}&nbsp;<span class="nbtoggle__n">({{ earlier_count }})</span>{% endif %}{% endcall %}
+  </div>
+</form>

@@ -1,6 +1,7 @@
-"""The arrows on the Notebook: Today's entry <-> the earlier records, staying on the same tab,
-and the Crush Doc button at the top. Made-up people and tasks; Google is a fake."""
+"""The Today | Earlier toggle on the Notebook: Today's entry <-> the earlier records, staying on
+the same tab, and the Crush Doc button at the top. Made-up people and tasks; Google is a fake."""
 
+import re
 from datetime import timedelta
 from html import unescape
 from pathlib import Path
@@ -17,11 +18,19 @@ from models import DriveWrite, WorkNote, utc_now
 STATIC = Path(__file__).resolve().parents[1] / "static"
 EARLIER = "/notebook/swap/earlier"
 LATEST = "/notebook/swap/latest"
-SHOW = 'aria-label="Show earlier records"'
-BACK = 'aria-label="Back to latest"'
 
 
-def test_today_has_the_arrow_in_the_panel_and_on_the_page(session, as_user):
+def tabs(html):
+    """The toggle's two tabs: {value: (aria-selected, label)}."""
+    found = {}
+    for attrs, label in re.findall(r'<button ([^>]*role="tab"[^>]*)>(.*?)</button>', html, re.DOTALL):
+        value = re.search(r'value="(\w+)"', attrs).group(1)
+        selected = re.search(r'aria-selected="(\w+)"', attrs).group(1)
+        found[value] = (selected, " ".join(unescape(re.sub(r"<[^>]+>", "", label)).split()))  # &nbsp; reads as a space
+    return found
+
+
+def test_the_toggle_is_a_tablist_in_the_panel_and_on_the_page(session, as_user):
     add_task(session)
     client = as_user(MEMBER)
 
@@ -29,45 +38,84 @@ def test_today_has_the_arrow_in_the_panel_and_on_the_page(session, as_user):
     page = client.get("/notebook").text
 
     for html, where in ((panel, "panel"), (page, "page")):
-        assert SHOW in html and BACK not in html
+        assert html.count('role="tablist"') == 1
+        assert tabs(html) == {"today": ("true", "Today"), "earlier": ("false", "Earlier")}
         assert f'hx-get="/notebook/swap/earlier?enter=1&in={where}"' in unescape(html)
-        assert '<button class="nbswap__arrow" id="nb-arrow" type="submit"' in html  # a real button
+        assert f'hx-get="/notebook/swap/latest?in={where}"' in unescape(html)
+        # Each tab names its panel, and the panel is named by its tab.
+        for tab, controls in (("today", "nb-today"), ("earlier", "nb-swap")):
+            assert f'aria-controls="{controls}"' in html
+            assert f'id="{controls}" role="tabpanel" aria-labelledby="nb-tab-{tab}"' in html
         assert 'id="nb-did"' in html
 
 
-def test_the_other_tabs_have_no_arrow(session, as_user):
+def test_on_the_page_the_toggle_sits_in_the_card_header_before_private_notes(session, as_user):
+    html = as_user(MEMBER).get("/notebook").text
+
+    head = html[html.index('class="panel__head nbcard__head"') : html.index('class="nbswap"')]
+    assert head.index('role="tablist"') < head.index('href="/notebook?tab=private"')
+
+
+def test_earlier_counts_the_members_own_entries_and_hides_zero(session, as_user):
+    task = add_task(session)
+    add_note(session, task, member=OTHER, did="Someone else's words.", state="published")
+    client = as_user(MEMBER)
+    assert tabs(client.get("/notebook").text)["earlier"][1] == "Earlier"
+
+    add_note(session, task, did="Cut the side panels.", state="published")
+    add_note(session, task, did="Half written.", state="draft")
+
+    for url in ("/notebook", "/notebook/panel?tab=today", "/notebook?tab=earlier"):
+        html = client.get(url, headers=HTMX if "panel" in url else {}).text
+        assert tabs(html)["earlier"][1] == "Earlier (2)", url
+        assert '&nbsp;<span class="nbtoggle__n">(2)</span>' in html
+
+
+def test_a_failed_count_only_loses_the_number(session, as_user, monkeypatch):
+    add_note(session, add_task(session), did="Cut the side panels.", state="published")
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(notebook, "entry_count", broken)
+
+    response = as_user(MEMBER).get("/notebook")
+
+    assert response.status_code == 200 and 'id="nb-did"' in response.text
+    assert tabs(response.text)["earlier"][1] == "Earlier"
+
+
+def test_the_other_tabs_have_no_toggle(session, as_user):
     client = as_user(MEMBER)
 
     for url in ("/notebook/panel?tab=earlier", "/notebook/panel?tab=private", "/notebook?tab=private"):
         html = client.get(url, headers=HTMX if "panel" in url else {}).text
-        assert "nbswap" not in html, url
+        assert "nbswap" not in html and "nbtoggle" not in html, url
 
 
-def test_the_arrow_returns_the_earlier_records_and_the_way_back_only(session, as_user):
+def test_earlier_returns_only_the_records(session, as_user):
     task = add_task(session)
     add_note(session, task, did="Cut the side panels.", state="published")
     add_note(session, task, member=OTHER, did="Someone else's words.", state="published")
 
-    response = as_user(MEMBER).get(f"{EARLIER}?in=panel&enter=1", headers=HTMX)
+    response = as_user(MEMBER).get(f"{EARLIER}?in=panel&enter=1&tab=earlier", headers=HTMX)
 
     html = response.text
     assert response.status_code == 200
-    assert "Earlier records" in html and "Cut the side panels." in html
-    assert "Someone else" not in html
-    assert BACK in html and SHOW not in html and "data-enter" in html
-    # A fragment for #nb-swap: no page, no tabs, and no second copy of the entry form.
-    assert "<html" not in html and "sidepanel__tabs" not in html and 'id="nb-did"' not in html
+    assert "Cut the side panels." in html and "Someone else" not in html
+    assert "data-nbswap-view" in html and "data-enter" in html
+    # A fragment for #nb-swap: no page, no tabs, no toggle, no second copy of the entry form.
+    assert "<html" not in html and "sidepanel__tabs" not in html
+    assert 'role="tab"' not in html and 'id="nb-did"' not in html
 
 
-def test_the_way_back_returns_only_the_arrow(session, as_user):
+def test_today_returns_nothing_to_show(session, as_user):
     add_task(session)
 
-    response = as_user(MEMBER).get(f"{LATEST}?in=page", headers=HTMX)
+    response = as_user(MEMBER).get(f"{LATEST}?in=page&tab=today", headers=HTMX)
 
-    html = response.text
     assert response.status_code == 200
-    assert SHOW in html and BACK not in html and "data-returned" in html
-    assert "<form class=\"notebook-form\"" not in html and "<html" not in html
+    assert response.text.strip() == "<span data-returned hidden></span>"
 
 
 def test_filter_more_and_edit_stay_in_the_view(session, as_user):
@@ -89,7 +137,7 @@ def test_filter_more_and_edit_stay_in_the_view(session, as_user):
     assert f"Entry {notebook.PAGE_SIZE}." in more and "data-enter" not in more  # no re-slide
 
 
-def test_without_javascript_the_arrows_are_links_to_the_page(session, as_user):
+def test_without_javascript_the_toggle_submits_to_the_page(session, as_user):
     task = add_task(session)
     add_note(session, task, did="Cut the side panels.", state="published")
     client = as_user(MEMBER)
@@ -98,8 +146,10 @@ def test_without_javascript_the_arrows_are_links_to_the_page(session, as_user):
     by_hand = client.get(f"{EARLIER}?filter=M06", follow_redirects=False)
     back_by_hand = client.get(LATEST, follow_redirects=False)
 
-    assert BACK in page and "Cut the side panels." in page and 'id="nb-did"' in page
-    assert '<input type="hidden" name="tab" value="today">' in page
+    assert tabs(page)["earlier"][0] == "true" and tabs(page)["today"][0] == "false"
+    assert "Cut the side panels." in page and 'id="nb-did"' in page
+    assert '<form class="nbtoggle" method="get" action="/notebook">' in page
+    assert 'type="submit" name="tab" value="today"' in page and "tabindex=\"-1\" role" not in page
     assert by_hand.status_code == 303
     assert by_hand.headers["location"] == "/notebook?tab=earlier&filter=M06"
     assert back_by_hand.status_code == 303 and back_by_hand.headers["location"] == "/notebook"
@@ -114,7 +164,7 @@ def test_signed_out_visitors_are_sent_to_sign_in(session):
             assert "Cut the side panels." not in response.text
 
 
-def test_a_database_failure_is_said_and_the_way_back_stays(session, as_user, monkeypatch):
+def test_a_database_failure_is_said_in_the_view(session, as_user, monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("down")
 
@@ -123,7 +173,7 @@ def test_a_database_failure_is_said_and_the_way_back_stays(session, as_user, mon
     response = as_user(MEMBER).get(f"{EARLIER}?in=panel", headers=HTMX)
 
     assert response.status_code == 200
-    assert "Couldn&#39;t load this from the database" in response.text and BACK in response.text
+    assert "Couldn&#39;t load this from the database" in response.text and "data-nbswap-view" in response.text
 
 
 def test_retry_among_the_records_answers_with_them_again(session, as_user, doc):
@@ -139,7 +189,7 @@ def test_retry_among_the_records_answers_with_them_again(session, as_user, doc):
     response = client.post(f"/notebook/entries/{note.id}/retry?view=swap&in=panel&page=1", headers=HTMX)
 
     assert "Published. Written to the Enclosure tab" in response.text
-    assert BACK in response.text and "sidepanel__tabs" not in response.text  # no tab change
+    assert "data-nbswap-view" in response.text and "sidepanel__tabs" not in response.text  # no tab change
     assert stored(session, DriveWrite)[0].status == "written"
 
 
