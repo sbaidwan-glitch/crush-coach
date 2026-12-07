@@ -12,7 +12,7 @@
 // members; its content comes from the server (/notebook/panel) when it is opened. Links with
 // [data-notebook-open] open it: the top bar button, "+ Log today's work", the leaving nudge, and
 // "Write today's entry" in the confirmation after "Move to next stage". Nothing opens it by
-// itself. Inside the panel htmx swaps #notebook-body for each step (tabs, tidy, save, publish, retry).
+// itself. Inside the panel htmx swaps #notebook-body for each step (tabs, specs, save, publish, retry).
 //
 // The leaving nudge (the second block, at the end of this file) is a small prompt the server
 // renders, hidden, on every page where the member worked on a task today and hasn't written it

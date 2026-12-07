@@ -1,7 +1,7 @@
 {#- Today's entry: the compose form. Used in the side panel (`panel` true: htmx swaps
     #notebook-body) and on /notebook (plain posts that redirect back). Every button posts the
     same multipart form to /notebook/entry/<action>. Expects: tasks, task, entry (the draft
-    being written, or none), form, refers, tidy_limit, specs_limit, max_photos,
+    being written, or none), form, refers, specs_limit, max_photos,
     max_photo_bytes, load_errors, panel. -#}
 {% from "components/feedback.html" import empty_state, error_state, loading_indicator %}
 {% set hx = panel %}
@@ -47,39 +47,10 @@
     </div>
     <p class="hint" id="nb-photo-hint" data-photo-status role="status">Up to {{ max_photos }} photos. Each is shrunk to about 1,600 px and under 1.5 MB, and its location data is removed.</p>
 
-    {% if form.tidied %}
-    <div class="tidy">
-      <h3>Tidied note · check it before you publish</h3>
-      <p>Edit anything below. Nothing is saved until you save a draft or publish.</p>
-      {% if form.kept_original %}<p class="notice" role="status">The rewrite added a detail that isn’t in your note, your coach chat or a linked source, so your own words are kept. Edit them yourself if you like.</p>{% endif %}
-    </div>
-    {% endif %}
-
     <label class="field-label" for="nb-did">What I did</label>
     <textarea class="field-input" id="nb-did" name="did" rows="4" maxlength="1500">{{ form.did }}</textarea>
     <label class="field-label" for="nb-why">Why <span class="optional">(recommended)</span></label>
     <textarea class="field-input" id="nb-why" name="why" rows="3" maxlength="1500">{{ form.why }}</textarea>
-
-    {% if form.tidied %}
-    <input type="hidden" name="original_did" value="{{ form.original_did }}">
-    <input type="hidden" name="original_why" value="{{ form.original_why }}">
-    {% if form.question %}
-    <div class="ask-back">
-      <p><b>One thing is missing:</b> <span id="nb-question">{{ form.question }}</span></p>
-      <input type="hidden" name="asked" value="{{ form.question }}">
-      <label class="visually-hidden" for="nb-reply">Your answer to: {{ form.question }}</label>
-      <div class="record-line">
-        <input id="nb-reply" type="text" name="reply" maxlength="300" placeholder="Add it here, then tidy again" autocomplete="off">
-        <button class="btn btn--small" type="submit" {{ act("tidy") }}>Tidy again</button>
-      </div>
-    </div>
-    {% endif %}
-    <details class="notebook-original">
-      <summary>Your own words</summary>
-      <p>{{ form.original_did }}</p>
-      {% if form.original_why %}<p class="why">Why: {{ form.original_why }}</p>{% endif %}
-    </details>
-    {% endif %}
 
     {% if entry and (entry.specs or entry.specs_dropped) %}
     <fieldset class="specs">
@@ -106,7 +77,6 @@
 
     {% if review and review.limit_reached %}<p class="hint">You have notified a lead about {{ task.code }} {{ review.limit }} times today. Talk to them in person, or try again tomorrow.</p>{% endif %}
     <div class="actions">
-      <button class="btn" type="submit" {{ act("tidy") }}>{{ "Tidy again" if form.tidied and not form.question else "Tidy my note" }}</button>
       <button class="btn" type="submit" {{ act("specs") }}>Suggest specs</button>
       <button class="btn" type="submit" {{ act("save") }}>Save draft</button>
       <button class="btn btn--primary" type="submit" {{ act("publish") }}>Publish to Crush doc</button>
@@ -119,7 +89,7 @@
     </div>
     {% endif %}
   </fieldset>
-  <p class="hint">Tidy my note rewords what you wrote using the AI, using only your text, your coach chat on this task or a linked source ({{ tidy_limit }} a day). Suggest specs looks in the Drive and the reference books for values your entry needs, each with a source ({{ specs_limit }} a day). Neither runs unless you press it, and neither saves anything.</p>
+  <p class="hint">Suggest specs uses the AI to look in the Drive and the reference books for values your entry needs, each with a source ({{ specs_limit }} a day). It runs only when you press it. It saves your entry as a draft and publishes nothing.</p>
   <p class="hint">Save draft keeps it private to you. Publish adds it to the Crush document under the tab for the task’s subsystem and today’s date, with your name, the specs you ticked and a link to each photo. Nothing already there is changed. A published entry can’t be edited: to fix one, add a new entry that refers to it. No lead approves it. “Notify team lead for review” is separate: it puts the task and (if you have saved or published one) a link to this entry in a lead’s inbox, then asks if you want to add a message. It doesn’t publish anything, and publishing doesn’t notify anyone.</p>
 </form>
 {% endif %}

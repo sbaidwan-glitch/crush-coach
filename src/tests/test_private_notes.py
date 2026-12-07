@@ -31,13 +31,13 @@ def test_a_private_note_is_words_a_member_and_a_time_and_nothing_else(session, a
     assert stored(session, DriveWrite) == [] and stored(session, LlmCall) == [] and stored(session, WorkNote) == []
 
 
-def test_the_tab_has_no_task_no_tidy_no_specs_and_no_publish_button(session, as_user):
+def test_the_tab_has_no_task_no_specs_and_no_publish_button(session, as_user):
     add_task(session)
 
     html = as_user(MEMBER).get("/notebook/panel?tab=private").text
 
     assert "Only you can see these." in html and "never added to the Crush document" in html
-    for forbidden in ("Publish", "Tidy my note", "Suggest specs", 'name="task"', 'type="file"', "Save draft"):
+    for forbidden in ("Publish", "Suggest specs", 'name="task"', 'type="file"', "Save draft"):
         assert forbidden not in html
 
 
@@ -138,21 +138,18 @@ def test_the_model_is_never_shown_a_private_note(session, as_user, doc, monkeypa
 
     add_task(session)
     add_file(session, "Seal Calculations", chunks=["Baseplate gasket groove depth is 4.8 mm."], drive_id="1SealCalcSealCalcSeal")
-    tidied = {"did": "Welded it.", "why": "", "question": None}
     model = use_model(
         monkeypatch,
-        fake.reply(json.dumps(tidied)),
         fake.reply(json.dumps({"specs": []})),
         fake.reply("It is 4.8 mm."),
     )
     client = as_user(MEMBER)
     add(client)
 
-    client.post("/notebook/entry/tidy", data={"task": "M06", "did": "Welded it.", "why": "x"}, headers=HTMX)
     client.post("/notebook/entry/specs", data={"task": "M06", "did": "Welded it.", "why": "x"}, headers=HTMX)
     client.post("/tasks/M06/coach", data={"message": "What is the groove depth?"}, headers=HTMX)
 
-    assert len(model.requests) == 3
+    assert len(model.requests) == 2
     assert SECRET not in json.dumps(model.requests)
 
 

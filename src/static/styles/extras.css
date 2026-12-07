@@ -181,7 +181,7 @@ input[type="radio"] { accent-color: var(--color-ink); }
   .record-line { flex-wrap: wrap; }
 }
 
-/* ---------- Notebook: side panel, tidy and ask-back boxes ----------
+/* ---------- Notebook: side panel ----------
    Folded in from docs/concepts' flow.css (task-log.html), converted to tokens. The panel
    is a <dialog> drawer on the right (notebook.js), or a plain panel on /notebook. */
 .sidepanel { border-radius: var(--radius); background: var(--color-sheet); border: 1px solid var(--color-rule); padding: 0; color: var(--color-ink); }
@@ -198,15 +198,6 @@ input[type="radio"] { accent-color: var(--color-ink); }
 .notebook-form .field-label:first-child, .notebook-form legend + .field-label { margin-top: 0; }
 .notebook-form textarea.field-input { min-height: calc(var(--space-10) * 2); }
 .optional { text-transform: none; letter-spacing: 0; font-weight: var(--weight-regular); }
-.tidy { border-radius: var(--radius); border: 1px solid var(--color-accent); border-left-width: var(--panel-rule); padding: var(--space-3) var(--space-4); margin-top: var(--space-4); background: var(--color-sheet); }
-.tidy h3 { font-size: var(--text-sm); margin: 0 0 var(--space-2); font-weight: var(--weight-semibold); }
-.tidy p { margin: 0 0 var(--space-2); font-size: var(--text-sm); }
-.tidy .notice { margin: var(--space-2) 0 0; }
-.ask-back { border-radius: var(--radius); background: var(--color-field); border: 1px solid var(--color-review); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); margin-top: var(--space-3); }
-.ask-back p { margin: 0 0 var(--space-2); }
-.notebook-original { margin-top: var(--space-3); font-size: var(--text-sm); }
-.notebook-original summary { cursor: pointer; padding: var(--space-1) 0; }
-.notebook-original p { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .notebook-form .actions { align-items: center; }
 .sidepanel .entry form { margin: var(--space-2) 0 0; }
 .sidepanel .day:first-child { margin-top: 0; }

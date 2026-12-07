@@ -333,7 +333,7 @@ def _add_llm_calls(
     purpose: str | None = None,
 ) -> None:
     """Queue one `llm_call` row per model call (the caller commits). `purpose` says what
-    the calls were for (coach, recommend, plan, settle, tidy, specs)."""
+    the calls were for (coach, recommend, plan, settle, specs)."""
     for call in calls:
         session.add(
             LlmCall(
