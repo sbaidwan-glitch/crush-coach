@@ -358,7 +358,7 @@ def send_back_target(task: Task, stage: str | None) -> str | None:
 def send_back(session: Session, lead: User, event_id: int, reason: str) -> TaskEvent:
     """A lead sends the task back with a one-line reason. If the task is still on or past
     the review stage it goes back to the working stage before it; otherwise it stays where
-    it is and only the reason is recorded. The member sees the reason on Home."""
+    it is and only the reason is recorded. The member sees the reason on the task page."""
     event = _waiting_event(session, lead, event_id)
     reason = " ".join((reason or "").split())
     if not reason:

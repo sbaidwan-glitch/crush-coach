@@ -193,7 +193,7 @@ a.home-row__title:hover { text-decoration: underline; }
   .panel--navy, .panel--available, .home-list { padding: 20px; }
   .home-row { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 18px 0; }
   .home-row__title { font-size: 17px; }
-  .home-cta .btn { width: 100%; }
+  .home-cta .btn { width: 100%; justify-content: center; }
   .vehicle__view { margin-inline: -20px; }
   .build-grid .vehicle__view { margin-bottom: -20px; }
 }

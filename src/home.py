@@ -2,9 +2,9 @@
 
 Top to bottom, and nothing else: three numbers (notes this week, your tasks a lead hasn't
 seen yet, available tasks), the available tasks as a full-width list, and ONE button that
-opens a task page: "Continue task" (the member's task in progress) or "Start task" (the top
-available task). Build progress (the render, the gauge, a bar per part) is the Build tab
-(`build.py`). Signed-out visitors see the same page as a read-only preview: the available
+opens a task page: "Continue task" (the member's task in progress) or "Start task" (their own
+unstarted task, else the top available one). Build progress (the render, the gauge, a bar per part) is the Build tab
+(`build_progress.py`). Signed-out visitors see the same page as a read-only preview: the available
 count is real, the tasks are made-up stand-ins (`board.preview_tasks`), nothing opens.
 """
 
@@ -32,9 +32,9 @@ LIST_LIMIT = 6
 
 
 def my_task(tasks: list[Task], user: auth.User) -> Task | None:
-    """The member's current task: one in progress first, else one on a review stage."""
+    """The member's task for the button: in progress, else on a review stage, else not started."""
     mine = [t for t in tasks if progress.owned_by(t, user["name"], user["email"])]
-    for status in ("in_progress", "needs_review"):
+    for status in ("in_progress", "needs_review", "todo"):
         for task in mine:
             if task.status == status:
                 return task
@@ -57,8 +57,8 @@ def render_home(
     notice: str | None = None,
     status: int | None = None,
 ) -> HTMLResponse:
-    """The Home page. `notice` says what went wrong with a move made from here (the
-    rest of the page still shows)."""
+    """The Home page. `notice` says what went wrong with a task move posted with `next=/`
+    (the rest of the page still shows)."""
     preview = user is None
 
     error = None
@@ -94,11 +94,12 @@ def render_home(
             log.error("Could not count this week's notes (%s)", type(exc).__name__)
 
     unclaimed = [t for t in tasks if progress.is_unclaimed(t)]
-    # The one button: the member's own task in progress, else the top available task.
+    # The one button: the member's own task, else the top available task.
     action = None
     if not preview:
         if current is not None:
-            action = ("Continue task", current.code)
+            label = "Start task" if current.status == "todo" else "Continue task"
+            action = (label, current.code)
         elif unclaimed:
             action = ("Start task", unclaimed[0].code)
     listed = unclaimed[:LIST_LIMIT]

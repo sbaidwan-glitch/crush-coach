@@ -71,6 +71,7 @@ def test_signed_out_visitors_see_a_preview_with_blurred_tasks_they_cannot_open(s
     assert '<nav class="sidebar__nav" aria-label="Main">' in html
     assert 'href="/build"' in html  # the nav a visitor sees has the Build tab too
     assert "You’re looking at a preview" in html
+    assert "The task count is real" in html and "build progress is real" not in html
     # The count is real; real titles, owners and links to tasks are not in the page.
     assert '<span class="tile__n">1</span>' in html  # E02 is the only available task
     assert "Secret enclosure bracket" not in html
@@ -136,6 +137,23 @@ def test_the_button_is_start_task_for_the_top_available_task_when_none_is_in_pro
 
     assert '<a class="btn btn--primary btn--large" href="/tasks/M01">Start task' in html
     assert "Continue task" not in html
+
+
+def test_the_button_starts_the_members_own_unstarted_task_before_an_unclaimed_one(session, signed_in):
+    add(session, "A01", "Free one")
+    add(session, "E02", "Assigned to me", status="todo", owner="Sam Example")
+
+    html = signed_in.get("/").text
+
+    assert 'href="/tasks/E02">Start task' in html
+    assert 'href="/tasks/A01">Start task' not in html and "Continue task" not in html
+
+
+def test_a_task_in_progress_beats_an_unstarted_one(session, signed_in):
+    add(session, "E01", status="todo", owner="Sam Example")
+    add(session, "E02", status="in_progress", owner="Sam Example")
+
+    assert 'href="/tasks/E02">Continue task' in signed_in.get("/").text
 
 
 def test_a_task_on_a_review_stage_counts_as_in_progress_when_nothing_else_is(session, signed_in):

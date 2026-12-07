@@ -4,10 +4,15 @@ import sys
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import process_shots
+
+import auth
+import main
+from models import Task
 
 
 def test_default_pages_become_dated_files_per_width(monkeypatch):
@@ -43,6 +48,23 @@ def test_options_are_taken_out_before_the_name_and_pages():
         ["x", "/"],
     )
     assert process_shots.split_options(["x"]) == ("light", (375, 1280), ["x"])
+
+
+def test_every_page_the_drawer_shots_click_on_has_a_notebook_button(session, monkeypatch):
+    """`make screenshots` presses the button on these; without one the whole run times out."""
+    member = {"name": "Sam Example", "email": "sam@example.edu", "role": "member"}
+    main.app.dependency_overrides[auth.require_user] = lambda: member
+    main.app.dependency_overrides[auth.optional_user] = lambda: member
+    monkeypatch.setattr(auth, "session_user", lambda request: member)
+    session.add(Task(code="E01", title="t", subsystem="Enclosure", task_type="Design", stage="CAD"))
+    session.commit()
+
+    try:
+        with TestClient(main.app) as client:
+            for _, path in process_shots.screenshots.DRAWERS:
+                assert ">Notebook</a>" in client.get(path).text, path
+    finally:
+        main.app.dependency_overrides.clear()
 
 
 def test_a_page_can_be_named_instead_of_a_path(monkeypatch):

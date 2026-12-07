@@ -11,7 +11,7 @@
 </div>
 {% endblock %}
 {% block main %}
-{% if preview %}{{ preview_notice() }}{% endif %}
+{% if preview %}{{ preview_notice(real="The task count") }}{% endif %}
 {% if error %}{{ error_state(error, "/", "Try again") }}{% endif %}
 {% if notice %}{{ notice_box(notice, "error") }}{% endif %}
 {#- 1. Three numbers. The first two are about the signed-in member; a signed-out preview has only the third. -#}

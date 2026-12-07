@@ -73,7 +73,7 @@ PAGES = (
 EXPECTED_STATUS = {"task-guest": 401, "record-guest": 401, "timeline-guest": 401}
 # Pages where the Notebook button is pressed, and the panel (a drawer) is photographed open, on
 # its Today's entry tab and then on Earlier and Private notes.
-DRAWERS = (("drawer-task", "/tasks/E01"), ("drawer-home", "/"))
+DRAWERS = (("drawer-task", "/tasks/E01"),)  # (Home has no Notebook button)
 DRAWER_TABS = (("earlier", "Earlier"), ("private", "Private notes"))
 
 # Made-up values; nothing here is a real secret, person or team data.
