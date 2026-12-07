@@ -122,8 +122,11 @@ def test_the_page_version_works_without_javascript(session, as_user):
     assert html.count('id="notebook-body"') == 0 and html.count('<dialog') == 0  # no second copy
     assert "What I did" in html and 'action="/notebook/entry/publish"' in html
     assert "hx-post" not in html  # plain posts, no htmx needed
-    # Compose on the left, history on the right: one grid that stacks on a phone.
-    assert html.index("Today’s entry") < html.index("Earlier") and "grid-2 notebook-page" in html
+    # Today's entry, with the earlier records one toggle away; Private notes has its own link.
+    assert "notebook-page nbcard" in html and 'role="tablist"' in html
+    assert 'href="/notebook?tab=private"' in html
+    # Beside Private notes it is still one grid that stacks on a phone.
+    assert "grid-2 notebook-page" in as_user(MEMBER).get("/notebook?tab=private").text
 
 
 def test_only_the_members_own_tasks_are_offered_with_the_asked_one_selected(session, as_user):

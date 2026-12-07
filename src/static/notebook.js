@@ -14,7 +14,7 @@
 // "Write today's entry" in the confirmation after "Move to next stage". Nothing opens it by
 // itself. Inside the panel htmx swaps #notebook-body for each step (tabs, specs, save, publish, retry).
 //
-// The leaving nudge (the second block, at the end of this file) is a small prompt the server
+// The leaving nudge (a later block in this file) is a small prompt the server
 // renders, hidden, on every page where the member worked on a task today and hasn't written it
 // up. It is shown on exit intent only, at most once per local day.
 //
@@ -153,6 +153,7 @@
   function show(html) {
     body.innerHTML = html;
     if (window.htmx) window.htmx.process(body);
+    document.dispatchEvent(new CustomEvent("notebook:loaded"));
     if (!dialog.open) dialog.showModal();
     var title = document.getElementById("notebook-title");
     if (title) title.focus();
@@ -183,6 +184,11 @@
   // The server answers a refused form (a limit, a missing task, a bad photo) with a 4xx
   // that carries the panel again with the reason in it. htmx doesn't swap errors unless
   // told to, so tell it for the panel.
+  // (The Today | Earlier toggle and the earlier records are handled at the end of this file.)
+  function inSwap(event) {
+    return !!(event.target.closest && event.target.closest(".nbtoggle, .nbswap__view"));
+  }
+
   document.body.addEventListener("htmx:beforeSwap", function (event) {
     var xhr = event.detail.xhr;
     var target = event.detail.target;
@@ -201,16 +207,20 @@
     area.insertBefore(notice, area.firstChild);
   }
 
-  body.addEventListener("htmx:sendError", function () {
+  body.addEventListener("htmx:sendError", function (event) {
+    if (inSwap(event)) return;
     problem("Couldn't reach the server. Nothing was lost on this page; check your connection and try again.");
   });
-  body.addEventListener("htmx:timeout", function () {
+  body.addEventListener("htmx:timeout", function (event) {
+    if (inSwap(event)) return;
     problem("That took too long. Check your connection and try again.");
   });
 
   // An entry published inside the panel: remember it, so closing refreshes the page behind.
-  body.addEventListener("htmx:afterSwap", function () {
+  body.addEventListener("htmx:afterSwap", function (event) {
     if (body.querySelector("[data-posted]")) published = true;
+    // The toggle (or the records it shows): focus stays where the member was.
+    if (event.detail.target && event.detail.target.id === "nb-swap") return;
     var title = document.getElementById("notebook-title");
     if (title) title.focus();
   });
@@ -228,6 +238,93 @@
     if (event.target === dialog) dialog.close();
   });
 
+})();
+
+// The Today | Earlier toggle (_notebook_toggle.html), in the side panel and on /notebook. htmx
+// does the swapping. Here: aria-selected follows what is actually showing (so a failed request
+// leaves it alone), the arrow keys (and Home, End) move between the two tabs and show them,
+// and a failure is said: no connection, a timeout, or an error from the server (signed out,
+// say). A refused Retry comes back as the records with the reason in them, so it is swapped in.
+(function () {
+  var TAB = '.nbtoggle [role="tab"]';
+
+  function showing(card) {
+    return card.querySelector("[data-nbswap-view]") ? "earlier" : "today";
+  }
+
+  // Only the selected tab is in the Tab order (set here, so without JavaScript both are).
+  function sync() {
+    document.querySelectorAll(".nbcard").forEach(function (card) {
+      var now = showing(card);
+      card.querySelectorAll(TAB).forEach(function (tab) {
+        var on = tab.value === now;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on ? 0 : -1;
+      });
+    });
+  }
+  sync();
+  document.addEventListener("notebook:loaded", sync);
+  document.addEventListener("htmx:afterSwap", sync);
+  document.addEventListener("htmx:afterSettle", sync);
+
+  document.addEventListener("keydown", function (event) {
+    var tab = event.target.closest && event.target.closest(TAB);
+    if (!tab || event.altKey || event.ctrlKey || event.metaKey) return;
+    var tabs = Array.prototype.slice.call(tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]'));
+    var at = tabs.indexOf(tab);
+    var to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    var next = tabs[(to + tabs.length) % tabs.length];
+    next.focus();
+    next.click();
+  });
+
+  // Pressing the tab that is already showing asks for nothing (it would slide in again, or put a
+  // filtered list back to all tasks). htmx has by then dropped any request still on its way.
+  document.addEventListener("htmx:configRequest", function (event) {
+    var card = event.detail.elt.closest && event.detail.elt.closest(".nbcard");
+    if (!card) return;
+    card.querySelectorAll("[data-swap-problem]").forEach(function (notice) {
+      notice.remove();
+    });
+    if (event.detail.elt.matches(TAB) && event.detail.elt.value === showing(card)) event.preventDefault();
+  });
+
+  function say(event, text) {
+    var source = event.target.closest && event.target.closest(".nbtoggle, .nbswap__view");
+    var card = source && source.closest(".nbcard");
+    if (!card) return;
+    var area = card.querySelector(".nbswap__view") ||
+      card.querySelector(".nbswap__latest .sidepanel__body") ||
+      card.querySelector(".nbswap__latest");
+    var notice = card.querySelector("[data-swap-problem]") || document.createElement("p");
+    notice.className = "notice notice--error";
+    notice.setAttribute("role", "alert");
+    notice.setAttribute("data-swap-problem", "");
+    notice.textContent = text;
+    area.insertBefore(notice, area.firstChild);
+    notice.scrollIntoView({ block: "nearest" });
+  }
+
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var target = event.detail.target;
+    var xhr = event.detail.xhr;
+    if (target && target.id === "nb-swap" && xhr.status >= 400 && xhr.responseText.indexOf("data-nbswap-view") !== -1) {
+      event.detail.shouldSwap = true;
+      event.detail.isError = false;
+    }
+  });
+  document.addEventListener("htmx:sendError", function (event) {
+    say(event, "Couldn't reach the server. What you typed is still here; check your connection and try again.");
+  });
+  document.addEventListener("htmx:timeout", function (event) {
+    say(event, "That took too long. Check your connection and try again.");
+  });
+  document.addEventListener("htmx:responseError", function (event) {
+    say(event, "That didn't load. Reload the page and try again.");
+  });
 })();
 
 // The leaving nudge: "You worked on M06 today. Write today's entry while you remember it."

@@ -306,3 +306,29 @@ input[type="radio"] { accent-color: var(--color-ink); }
 .tl-preview { display: flex; align-items: center; gap: var(--space-2); }
 .tl-preview__bar { position: static; display: inline-block; width: calc(var(--space-10) * 4.5); height: var(--space-3); }
 .tl-preview__who { position: static; transform: none; }
+
+/* ---------- Notebook: the Today | Earlier toggle and the content it slides ----------
+   _notebook_toggle.html and _notebook_swap.html. #nb-swap holds the earlier records or nothing;
+   Today's entry is hidden while they show. */
+.nbcard__head { margin-bottom: var(--space-3); }
+.nbcard__head--panel { padding: var(--space-4) var(--space-5) 0; margin-bottom: 0; }
+.nbcard__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.nbcard__earlier { display: none; }
+.nbcard:has(.nbswap__view) .nbcard__earlier { display: inline; }
+.nbcard:has(.nbswap__view) .nbcard__today { display: none; }
+.nbtoggle { margin: 0; }
+.nbtoggle__list { display: flex; gap: var(--space-1); }
+.nbtoggle .btn[aria-selected="true"] { background: var(--orange); border-color: var(--orange); color: var(--on-orange); }
+.nbtoggle .btn { gap: 0; }
+.nbtoggle__n { font-family: var(--font-mono); }
+.nbswap { overflow-x: clip; }
+/* Room for a field's focus ring inside the clipped box. */
+.notebook-page .nbswap { margin: 0 calc(var(--space-1) * -1); padding: 0 var(--space-1); }
+.nbswap__other:not(:has(.nbswap__view)), .nbswap__other:has(.nbswap__view) + .nbswap__latest { display: none; }
+.nbswap__view[data-enter] { animation: nbswap-from-right 0.25s ease; }
+.nbswap__other:has([data-returned]) + .nbswap__latest { animation: nbswap-from-left 0.25s ease; }
+@keyframes nbswap-from-right { from { opacity: 0; transform: translateX(25%); } }
+@keyframes nbswap-from-left { from { opacity: 0; transform: translateX(-25%); } }
+@media (prefers-reduced-motion: reduce) { .nbswap__view[data-enter], .nbswap__other:has([data-returned]) + .nbswap__latest { animation: none; } }
+.sidepanel__bar { flex-wrap: wrap; }
+.sidepanel__links .crush-doc { height: calc(var(--space-8) + var(--space-1) / 2); font-size: var(--text-sm); color: var(--on-orange); }

@@ -1,0 +1,12 @@
+{#- The contents of #nb-swap (htmx swaps them). `swapped`: the earlier records; CSS (extras.css,
+    .nbswap) then hides Today's entry, which stays in the page so nothing typed in it is lost.
+    Otherwise nothing is shown, and `data-returned` lets Today's entry slide back in.
+    Expects: swapped, panel, enter, and for the records what _notebook_earlier.html needs. -#}
+{% if swapped %}
+<div class="nbswap__view{% if panel %} sidepanel__body{% endif %}" data-nbswap-view{% if enter %} data-enter{% endif %}>
+  {% include "_notebook_messages.html" %}
+  {% set swap = true %}
+  {% include "_notebook_earlier.html" %}
+</div>
+{% elif enter %}<span data-returned hidden></span>
+{% endif %}

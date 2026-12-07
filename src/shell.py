@@ -17,6 +17,7 @@ from sqlmodel import Session, func, select
 
 import auth
 import db
+import drive_write
 import localtime
 import static_version
 from models import Task
@@ -129,7 +130,8 @@ def take_toast(request: Request) -> dict[str, str] | None:
 
 def _context(request: Request) -> dict:
     """`notebook_task`: the task whose page this is (the Notebook opens on it).
-    `toast`: the confirmation after "Move to next stage", shown once."""
+    `toast`: the confirmation after "Move to next stage", shown once.
+    `crush_doc_link`: the Crush document for the Notebook's button, None if not set up."""
     on_task = request.url.path.startswith("/tasks/")
     return {
         "needs_you": needs_you_count(request),
@@ -138,6 +140,7 @@ def _context(request: Request) -> dict:
         "my_chip": my_chip(request),
         "notebook_task": _code(request.path_params.get("code")) if on_task else "",
         "toast": take_toast(request),
+        "crush_doc_link": drive_write.doc_link(),
     }
 
 
